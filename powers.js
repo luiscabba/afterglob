@@ -1,7 +1,7 @@
 'use strict';
-// Powers. Every copy you take applies again, so they stack.
+// Powers. Each one can be owned once; what stacks is how they work together.
 // [id, name, rarity 0-2, what it does, apply(stats), body mark, icon path on a 48 grid]
-const BASE=()=>({hp:100,dmg:46,bspd:1000,bgrav:430,ammo:3,reload:1.7,rate:.48,pel:1,spread:.02,bounce:0,brad:9,steal:0,speed:345,jump:900,jumps:1,grav:1,size:1.35,bcd:4,knock:1,armor:1,guard:.3,
+const BASE=()=>({hp:100,dmg:46,bspd:850,bgrav:570,ammo:3,reload:1.7,rate:.48,pel:1,spread:.02,bounce:0,brad:9,steal:0,speed:345,jump:900,jumps:1,grav:1,size:1.35,bcd:4,knock:1,armor:1,guard:.3,
  homing:0,boom:0,burn:0,chill:0,grow:0,bgain:0,pierce:0,split:0,arc:0,blast:0,frost:0,dash:0,ring:0,blink:0,brel:0,regen:0,rage:0,revive:0,aura:0,last:0,
  thorn:0,cling:0,slam:0,orb:0,thru:0,rain:0,back:0,jam:0,first:0,finale:0,crit:0,streak:0,stick:0,pool:0,pud:0,pull:0,echo:0,mirror:0,wind:0,bloom:0,
  glide:0,mom:0,perch:0,high:0,trail:0,snake:0,behind:0,stut:0,mine:0,sentry:0,tox:0,mark:0,well:0,swap:0,breaker:0,close:0,sbounce:0,exec:0,hoard:0,price:0,bub:0,pay:0,repel:0,anchor:0,snow:0,over:0,jets:0});
@@ -28,7 +28,10 @@ const POWERS=[
 ['rapid','Rapid',0,'+50% fire rate',s=>{s.rate/=1.5},'','M8 14h12M8 24h20M8 34h12M28 12l12 12-12 12'],
 ['pocket','Pocket',0,'+3 ammo',s=>{s.ammo+=3;s.reload+=.1},'','M10 12h28v16a14 14 0 0 1-28 0zM18 20v6M24 20v6M30 20v6'],
 ['refill','Refill',0,'Reload 40% faster',s=>{s.reload*=.6},'','M24 6c8 11 12 16 12 23a12 12 0 0 1-24 0c0-7 4-12 12-23M24 36a7 7 0 0 0 7-7'],
-['zip','Zip',0,'Fast, flat shots',s=>{s.bspd*=1.45;s.bgrav*=.5;s.dmg*=1.08},'feel','M6 24h34M30 14l10 10-10 10'],
+['swift','Swift Shot',0,'Shots fly 40% faster',s=>{s.bspd*=1.4},'','M4 16h14M8 24h14M4 32h14M24 14h8l10 10-10 10h-8z'],
+['flat','Level',0,'Shots drop 60% less',s=>{s.bgrav*=.4;s.dmg*=1.05},'','M6 24h36M6 38C16 38 24 34 28 30M36 18l6 6-6 6'],
+['beam','Dead Straight',2,'Shots never drop, and fly 25% faster',s=>{s.bgrav=0;s.bspd*=1.25},'feel','M4 24h40M24 8v8M24 32v8M14 24a10 10 0 1 0 20 0 10 10 0 1 0-20 0'],
+['zip','Zip',1,'Shots are much faster and flatter',s=>{s.bspd*=1.6;s.bgrav*=.4;s.dmg*=1.08},'feel','M6 24h34M30 14l10 10-10 10'],
 ['bounce','Bounce',0,'Shots bounce 2 more times',s=>{s.bounce+=2;s.dmg*=1.18},'stud','M6 12l12 24 10-20 8 16 6-10'],
 ['rebound','Rebound',1,'+45% damage after every bounce',s=>{s.bounce+=2;s.bgain+=.5},'stud','M8 38L20 12l10 22L40 8M33 8h7v7'],
 ['burst','Kaboom',1,'Shots explode, +10% health',s=>{s.boom++;s.reload+=.1;s.dmg*=1.05;s.hp*=1.1},'core','M24 18a6 6 0 1 0 .1 0M24 4v7M24 37v7M4 24h7M37 24h7M10 10l5 5M38 38l-5-5M38 10l-5 5M10 38l5-5'],
@@ -82,7 +85,7 @@ const POWERS=[
 ['well','Heavy Air',2,'Where a shot lands, rivals are dragged in',s=>{s.well++;s.dmg*=1.12},'core','M24 20a4 4 0 1 0 .1 0M8 8l9 9M17 9v8H9M40 8l-9 9M31 9v8h8M8 40l9-9M9 31h8v8M40 40l-9-9M39 31h-8v8'],
 ['swap','Trade Places',2,'A hit swaps you with your rival',s=>{s.swap++;s.dmg*=1.25;s.hp*=1.1},'','M10 16h26M29 9l7 7-7 7M38 32H12M19 25l-7 7 7 7'],
 ['breaker','Icebreaker',1,'+60% damage to slowed rivals. Hits slow a little',s=>{s.breaker++;s.chill+=.4},'ice','M24 4l12 14-12 26-12-26zM12 18h24M24 4v40M30 26l8 4M18 26l-8 4'],
-['close','Point Blank',0,'Up to +70% damage up close',s=>{s.close++;s.hp*=1.12},'brow','M6 14v20M12 14v20M18 24h8M30 12l3 7 7-3-3 8 7 3-7 3 2 7-7-4'],
+['close','Point Blank',0,'Up to +70% damage up close, a little faster',s=>{s.close++;s.hp*=1.15;s.speed*=1.08},'brow','M6 14v20M12 14v20M18 24h8M30 12l3 7 7-3-3 8 7 3-7 3 2 7-7-4'],
 ['sbounce','Trick Shot',1,'After a bounce, shots turn to a rival',s=>{s.sbounce++;s.bounce+=1;s.dmg*=1.05},'stud','M6 10l14 28L34 14M27 15l8-2 1 8M38 32a4 4 0 1 0 .1 0'],
 ['exec','Finisher',1,'Rivals low on health go down at once',s=>{s.exec++;s.dmg*=1.05},'crack','M10 38L34 14M28 8l12 12M34 14l6-6M8 32l8 8'],
 ['hoard','Full Pockets',0,'+7% damage for every shot you have left',s=>{s.hoard++;s.ammo+=1},'','M10 18h28v22H10zM16 18c0-12 16-12 16 0M18 26v8M24 26v8M30 26v8'],
@@ -113,6 +116,8 @@ const FUSE=[
 ['lunge','blink','Phantom','Your blocks strike whoever is near',s=>{s.bcd*=.75;s.blast++}],
 ['moon','sentry','Entourage','Two more satellites',s=>{s.orb+=2}],
 ['zip','drill','Needle','Straight through two more walls',s=>{s.bspd*=1.25;s.pierce+=2;s.bgrav*=.2;s.dmg*=1.12}],
+['swift','flat','Arrow','+25% damage on every shot',s=>{s.dmg*=1.25}],
+['beam','skewer','Lance','Shots pass through everyone, and one wall',s=>{s.thru+=3;s.pierce++}],
 ['heavy','shove','Cannon','+20% damage, huge push',s=>{s.dmg*=1.2;s.knock+=1.5}],
 ['tox','trail','Swamp','Deeper slime, stronger poison',s=>{s.tox++;s.trail++}],
 ['airy','glide','Cloud','One more air jump, stronger from above',s=>{s.jumps++;s.high++}],
@@ -131,6 +136,6 @@ function statsOf(ids){const s=BASE();let n=0;for(const i of ids)if(PW[i]){PW[i].
  // stacking the same thing keeps helping, a little less each time, and everyone toughens up as the match goes on
  if(s.dmg>46)s.dmg=46*(s.dmg/46)**.85;if(s.hp>100)s.hp=100*(s.hp/100)**.86;s.hp*=1+.07*n;
  s.bcd=Math.max(.7,s.bcd);s.reload=Math.max(.2,s.reload);s.rate=Math.max(.1,s.rate);s.size=Math.min(2.3,Math.max(.6,s.size));s.pel=Math.min(s.pel,13);s.ammo=Math.min(s.ammo,40);s.speed=Math.min(s.speed,900);s.jump=Math.min(s.jump,1150);s.grav=Math.max(.3,s.grav);s.bspd=Math.min(2600,Math.max(420,s.bspd));s.guard=Math.min(1,s.guard);s.crit=Math.min(.9,s.crit);s.orb=Math.min(8,s.orb);s.ring=Math.min(28,s.ring);s.split=Math.min(12,s.split);return s}
-function drawHand(rnd,n=5,have=[]){const out=[];let g=0;while(out.length<n&&g++<400){const q=rnd(),r=q<.5?0:q<.86?1:2,pool=POWERS.filter(p=>p.r===r&&!out.includes(p.id));if(pool.length)out.push(pool[rnd()*pool.length|0].id)}
+function drawHand(rnd,n=5,have=[]){const out=[];let g=0;while(out.length<n&&g++<400){const q=rnd(),r=q<.5?0:q<.86?1:2,pool=POWERS.filter(p=>p.r===r&&!out.includes(p.id)&&!have.includes(p.id));if(pool.length)out.push(pool[rnd()*pool.length|0].id)}
  // now and then one of the five completes a pair you have started
  if(have.length&&rnd()<.4){const m=[...new Set(have)].flatMap(i=>FUSE.filter(q=>q.a===i||q.b===i).map(q=>q.a===i?q.b:q.a)).filter(i=>!have.includes(i)&&!out.includes(i));if(m.length)out[rnd()*n|0]=m[rnd()*m.length|0]}return out}

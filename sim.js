@@ -1,6 +1,6 @@
 'use strict';
 // World and rules. The host runs this in full; guests reuse movePlayer to predict themselves.
-const VW=2400,VH=1350,UW=1600,UH=900,L=1,R=2,J=4,F=16,B=32,DT=1/60;
+const VW=2400,VH=1350,UW=1600,UH=900,L=1,R=2,J=4,DN=8,F=16,B=32,DT=1/60;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 // Arenas. Rules for every one: a single idea; built on a 30 unit grid; everything stands on the ground,
 // hangs from above or grows out of a wall, and only lifts move; no starting spot sees another;
@@ -38,6 +38,7 @@ const team=(W,i)=>W.teams?i%2:i,foe=(W,a,b)=>team(W,a)!==team(W,b);
 const live=r=>!r.dead;
 function moveRects(W,t){for(const r of W.rects)if(r.t==='move'){const s=Math.sin(t/r.per*Math.PI*2),nx=r.ox+r.ax*s,ny=r.oy+r.ay*s;r.dx=nx-r.x;r.dy=ny-r.y;r.x=nx;r.y=ny}}
 const over=(p,r)=>p.x+p.w/2>r.x&&p.x-p.w/2<r.x+r.w&&p.y+p.h/2>r.y&&p.y-p.h/2<r.y+r.h;
+const thin=r=>r.h<=60&&(r.t==='solid'||r.t==='move'); // ledges you can fall through
 function movePlayer(W,p,dt,emit){const s=p.s,k=p.k,press=k&~p.pk,rg=s.rage&&p.hp<s.hp*.4?1+.5*s.rage:1,sl=p.slow>0?.5:1;
  if(p.gr&&live(p.gr)&&p.gr.t==='move'){p.x+=p.gr.dx;p.y+=p.gr.dy}
  const dir=(k&R?1:0)-(k&L?1:0),mx=s.speed*rg*sl,ac=(p.gr?5200:3400)*dt;
@@ -48,29 +49,36 @@ function movePlayer(W,p,dt,emit){const s=p.s,k=p.k,press=k&~p.pk,rg=s.rage&&p.hp
  if(press&J)p.jb=.12;else p.jb-=dt;
  p.coy=p.gr?.09:p.coy-dt;
  if(p.jb>0){let ok=0;if(p.coy>0){p.vy=-s.jump;ok=1}else if(p.wall){p.vy=-s.jump*.95;p.vx=-p.wall*460;p.wt=.13;p.aj=Math.max(p.aj,s.jumps);ok=1}else if(p.aj>0){p.vy=-s.jump*.92;p.aj--;ok=2}
-  if(ok){p.jb=0;p.coy=0;p.gr=null;emit&&emit('j',p.i,ok-1)}}
+  if(ok){p.jt=.13;p.jb=0;p.coy=0;p.gr=null;emit&&emit('j',p.i,ok-1)}}
+ // let go early and the jump stays low
+ if(p.jt>0){p.jt-=dt;if(!(k&J)){if(p.vy<-200)p.vy*=1-.5*Math.min(1,p.jt/.1);p.jt=0}}
+ if((k&DN)&&p.gr&&thin(p.gr)&&!p.thru){p.thru=p.gr;p.gr=null;p.coy=0;p.y+=4;p.vy=Math.max(p.vy,140)}
  p.vy+=2150*s.grav*(p.vy<0&&(k&J)?.82:1.12)*dt;
  if(p.wall&&dir===p.wall){const m=s.cling?0:170;if(p.vy>m)p.vy=m;if(s.cling)p.aj=s.jumps}
  if(s.glide&&(k&J)&&p.vy>0&&!p.gr)p.vy=Math.min(p.vy,Math.max(70,190-50*s.glide));
  p.vy=Math.min(p.vy,1300);
  p.x+=p.vx*dt;p.wall=0;
- for(const r of W.rects)if(live(r)&&r.t!=='hot'&&over(p,r)){if(p.y+p.h/2-r.y<9){p.y=r.y-p.h/2;continue}
+ for(const r of W.rects)if(live(r)&&r!==p.thru&&r.t!=='hot'&&over(p,r)){if(p.y+p.h/2-r.y<9){p.y=r.y-p.h/2;continue}
   if(p.x<r.x+r.w/2){p.x=r.x-p.w/2;p.wall=1}else{p.x=r.x+r.w+p.w/2;p.wall=-1}if(p.vx*p.wall>0)p.vx=0}
  if(p.x<p.w/2+18){p.x=p.w/2+18;p.wall=-1;if(p.vx<0)p.vx=0}if(p.x>VW-18-p.w/2){p.x=VW-18-p.w/2;p.wall=1;if(p.vx>0)p.vx=0}if(p.y<70){p.wall=0;if(p.y<-60){p.y=-60;if(p.vy<0)p.vy=0}}
  const wasG=p.gr,vy=p.vy;p.y+=p.vy*dt;p.gr=null;
- for(const r of W.rects)if(live(r)&&r.t!=='hot'&&over(p,r)){if(p.y<r.y+r.h/2){p.y=r.y-p.h/2;p.gr=r;p.aj=s.jumps;if(p.vy>0)p.vy=0}else{p.y=r.y+r.h+p.h/2;if(p.vy<0)p.vy=0}}
- if(!p.gr&&p.vy>=0)for(const r of W.rects)if(live(r)&&r.t!=='hot'&&Math.abs(p.y+p.h/2-r.y)<3&&p.x+p.w/2>r.x&&p.x-p.w/2<r.x+r.w){p.gr=r;p.y=r.y-p.h/2;p.aj=s.jumps;p.vy=0}
+ for(const r of W.rects)if(live(r)&&r!==p.thru&&r.t!=='hot'&&over(p,r)){if(p.y<r.y+r.h/2){p.y=r.y-p.h/2;p.gr=r;p.aj=s.jumps;if(p.vy>0)p.vy=0}else{p.y=r.y+r.h+p.h/2;if(p.vy<0)p.vy=0}}
+ if(!p.gr&&p.vy>=0)for(const r of W.rects)if(live(r)&&r!==p.thru&&r.t!=='hot'&&Math.abs(p.y+p.h/2-r.y)<3&&p.x+p.w/2>r.x&&p.x-p.w/2<r.x+r.w){p.gr=r;p.y=r.y-p.h/2;p.aj=s.jumps;p.vy=0}
  if(p.gr&&!wasG&&vy>260)emit&&emit('l',p.i,Math.round(vy));
+ if(p.thru&&!over(p,p.thru))p.thru=null;
  p.pk=k}
 function shoot(W,p,a,o={}){if(W.bullets.length>150)return;const s=p.s,m=o.m||1,q=.72+.28*Math.sqrt(m);W.bullets.push({id:W.nid++,o:p.i,x:(o.x??p.x)+Math.cos(a)*(o.off??30)*p.sc,y:(o.y??p.y)+Math.sin(a)*(o.off??30)*p.sc-2,vx:Math.cos(a)*s.bspd*(o.v||1),vy:Math.sin(a)*s.bspd*(o.v||1),g:s.bgrav,r:clamp(s.brad*(o.r||1)*(.6+s.dmg/90)*q,3.5,26),d:s.dmg*(o.d||1)*m,b:s.bounce,pi:s.pierce,th:s.thru,hs:[],life:4.5,age:0,fly:0,crumb:o.crumb||0,cu:o.x===undefined?p.lag||0:0,s})}
+// Nobody goes from full to gone in a blink. Hits landing close together count in full up to half your health,
+// then at a quarter strength, so it takes a shot worth about three times your health to drop you at once
+function soften(p,d){const room=Math.max(0,p.s.hp*.5-(p.bst||0)),v=Math.min(d,room)+Math.max(0,d-room)*.25;p.bst=(p.bst||0)+v;return v}
 function hurt(W,p,d,by,em,o={}){if(!p.alive||W.over>0)return false;if(p.bt>0&&!o.raw)return false;
  if(p.s.bub&&!(p.bubT>0)&&!o.raw&&!o.dot){p.bubT=Math.max(2.5,8-1.5*p.s.bub);em('o',p.i);return false}
  if(p.mkT>0&&!o.raw)d*=p.mkA||1.25;
- if(!o.raw)d*=p.s.armor;p.hp-=d;p.dmgT=0;if(p.lag>.03&&!o.dot&&!o.raw)p.lh=[W.t,d];const a=P(W,by);if(a&&a!==p&&a.alive&&a.s.steal&&!o.dot)a.hp=Math.min(a.s.hp,a.hp+d*a.s.steal);
+ if(!o.raw){d*=p.s.armor;if(!o.dot)d=soften(p,d)}p.hp-=d;p.dmgT=0;if(p.lag>.03&&!o.dot&&!o.raw)p.lh=[W.t,d];const a=P(W,by);if(a&&a!==p&&a.alive&&a.s.steal&&!o.dot)a.hp=Math.min(a.s.hp,a.hp+d*a.s.steal);
  if(p.s.pay&&a&&a!==p&&a.alive&&!o.dot&&!(p.payT>0)&&p.hp>0){p.payT=.3;for(let i=0;i<p.s.pay;i++)shoot(W,p,Math.atan2(a.y-p.y-40,a.x-p.x)+(i?rand(-.25,.25):0),{d:.55})}
- if(!o.dot)em('h',Math.round(p.x),Math.round(p.y),p.i,Math.round(d));
+ if(!o.dot)em('h',Math.round(p.x),Math.round(p.y),p.i,Math.round(d),by);
  if(p.hp<=0){if(p.rev>0){p.rev--;p.hp=p.s.hp*.5;p.bt=.8;p.burn=0;const q=W.sp[rand(4)|0];em('d',p.i,Math.round(p.x),Math.round(p.y));p.x=q[0];p.y=Math.min(q[1],W.water-120);p.vx=p.vy=0;em('v',p.i)}
-  else{p.alive=false;p.hp=0;if(a&&a!==p&&a.alive&&a.s.snow){a.sn=(a.sn||0)+1;a.hp=Math.min(a.s.hp,a.hp+45*a.s.snow)}em('d',p.i,Math.round(p.x),Math.round(p.y));if(p.s.last)boom(W,p.x,p.y,170+40*p.s.last,70*p.s.last,p.i,em)}}
+  else{p.alive=false;p.hp=0;p.by=by;if(a&&a!==p&&a.alive&&a.s.snow){a.sn=(a.sn||0)+1;a.hp=Math.min(a.s.hp,a.hp+45*a.s.snow)}em('d',p.i,Math.round(p.x),Math.round(p.y),by);if(p.s.last)boom(W,p.x,p.y,170+40*p.s.last,70*p.s.last,p.i,em)}}
  return true}
 function boom(W,x,y,r,d,by,em,skip){em('x',Math.round(x),Math.round(y),Math.round(r),by);
  for(const p of W.players)if(p.alive&&p!==skip&&foe(W,p.i,by)){const q=Math.hypot(p.x-x,p.y-y);if(q<r+p.w/2){const f=1-.5*q/(r+p.w/2);if(hurt(W,p,d*f,by,em)){p.vx+=(p.x-x)/(q||1)*420*f;p.vy+=(p.y-y)/(q||1)*420*f-160}}}
@@ -93,7 +101,7 @@ function step(W,dt){const em=(...a)=>W.ev.push(a);W.t+=dt;moveRects(W,W.t);
  for(const p of W.players){if(!p.alive)continue;const s=p.s;
   if(p.bot)bot(W,p,dt);const raw=p.k;p.k=W.frozen?0:p.k|p.latch;p.latch=0;
   if(!W.frozen){const rg=s.rage&&p.hp<s.hp*.4?1+.5*s.rage:1;
-   p.ft-=dt;p.idle+=dt;p.tc-=dt;for(const k in p.oc)p.oc[k]-=dt;if(p.en>0&&(p.et-=dt)<=0){p.en--;p.et=.45;doBlock(W,p,em,true)}p.bt-=dt;p.bc-=dt;p.slow-=dt;p.dmgT+=dt;p.bubT-=dt;p.payT-=dt;p.mkT-=dt;p.swT-=dt;p.still=p.gr&&Math.abs(p.vx)<30?(p.still||0)+dt:0;if(p.idle>.45+s.rate)p.heat=0;
+   p.ft-=dt;p.idle+=dt;p.tc-=dt;for(const k in p.oc)p.oc[k]-=dt;if(p.en>0&&(p.et-=dt)<=0){p.en--;p.et=.45;doBlock(W,p,em,true)}p.bt-=dt;p.bc-=dt;p.slow-=dt;p.dmgT+=dt;if(p.bst>0)p.bst=Math.max(0,p.bst-s.hp*.5*dt);p.bubT-=dt;p.payT-=dt;p.mkT-=dt;p.swT-=dt;p.still=p.gr&&Math.abs(p.vx)<30?(p.still||0)+dt:0;if(p.idle>.45+s.rate)p.heat=0;
    if(p.rq)for(const q of p.rq)if(!q.x&&(q.t-=dt)<=0){q.x=1;shoot(W,p,q.a,{m:q.m,d:.45*s.stut,r:.85})}if(p.rq)p.rq=p.rq.filter(q=>!q.x);
    if(p.toxT>0){p.toxT-=dt;hurt(W,p,p.s.hp*p.tox*dt,p.toxBy,em,{dot:1});if(!p.alive)continue}
    if(s.trail&&p.gr&&Math.abs(p.vx)>60&&!((p.trT=(p.trT||0)-dt)>0)&&W.zones.length<30){p.trT=.28;W.zones.push({k:2,x:p.x,y:p.y+p.h/2,r:46+6*s.trail,l:1.5+.7*s.trail,o:p.i,n:s.trail})}
@@ -168,7 +176,7 @@ function bot(W,p,dt){const ai=p.ai,t=near(W,p);let k=0;if(!t||W.frozen){p.k=0;re
  else if(ai.go>0){d=ai.gd;if(p.vy>-60&&p.aj>0)jump=true;if(p.wall===d&&p.vy>0)jump=true;if(ai.go<.55&&g(p.x))ai.go=0}
  else{if(!g(p.x)){let bx=VW/2,bd=1e9;for(const r of W.rects)if(live(r)&&r.t!=='hot'&&r.y>p.y-60){const cx=clamp(p.x,r.x+20,r.x+r.w-20),q=Math.abs(cx-p.x)+Math.max(0,p.y-r.y)*2;if(q<bd){bd=q;bx=cx}}d=Math.sign(bx-p.x)||1;if(p.vy>120)jump=true}else if(p.wall===d&&p.vy>0)jump=true}
  if(d>0)k|=R;if(d<0)k|=L;
- if(jump&&!(p.pk&J)||(p.pk&J&&p.vy<-200))k|=J;
+ if(jump&&!(p.pk&J)||(p.pk&J&&p.vy<-200))k|=J;if(p.gr&&thin(p.gr)&&t.y>p.y+150&&ad<500&&rand()<.05)k|=DN;
  const ds=Math.hypot(dx,t.y-p.y),tm=ds/p.s.bspd,a=Math.atan2(t.y+t.vy*tm*.3-.5*p.s.bgrav*tm*tm-p.y,dx+t.vx*tm*.55)+ai.e;
  let q=a-p.aim;q=Math.atan2(Math.sin(q),Math.cos(q));p.aim+=clamp(q,-9*dt,9*dt);
  if(Math.abs(q)<.2&&(!hid||p.s.bounce||p.s.pierce)&&(ai.f=(ai.f||0)+dt)>.16)k|=F;if(ai.f>1.1)ai.f=-.35;

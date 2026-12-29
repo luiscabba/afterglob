@@ -14,15 +14,15 @@ const memo=new Map(),keep=(k,f)=>{let v=memo.get(k);if(v===undefined){if(memo.si
 const hex=(h,a)=>{a=Math.round(clamp(a,0,1)*40);return keep(h+a,()=>hex0(h,a/40))},mix=(a,b,k)=>{k=Math.round(k*40);return keep(a+b+k,()=>mix0(a,b,k/40))};
 function restOf(p){const sc=p.sc,r=[],w=25*sc,h=27*sc,n=2.5;for(let i=0;i<N;i++){const a=-Math.PI/2+i/N*T,c=Math.cos(a),s=Math.sin(a),q=(Math.abs(c)**n+Math.abs(s)**n)**(-1/n);let x=c*q*w,y=s*q*h;if(s<0)x*=1+s*.12;r.push({x,y})}return r}
 function soft(p){const v={cx:p.x,cy:p.y,key:'',eye:0,bl:rand(2,5),hit:0,sh:0,fl:{x:0,y:0,vx:0,vy:0},seed:[],lv:p.hp,lt:0,lv2:0};v.rest=restOf(p);v.pt=v.rest.map(r=>({x:p.x+r.x,y:p.y+r.y,vx:0,vy:0}));return v}
-function push(q,W,f){for(const r of W.rects){if(!live(r)||q.x<=r.x||q.x>=r.x+r.w||q.y<=r.y||q.y>=r.y+r.h)continue;const a=q.x-r.x,b=r.x+r.w-q.x,c=q.y-r.y,d=r.y+r.h-q.y,m=Math.min(a,b,c,d);if(m===c){q.y=r.y;if(q.vy>0)q.vy*=-.15;q.vx*=f}else if(m===d){q.y=r.y+r.h;q.vy=Math.max(0,q.vy)}else if(m===a){q.x=r.x;q.vx=Math.min(0,q.vx)}else{q.x=r.x+r.w;q.vx=Math.max(0,q.vx)}}}
-function softStep(W,p,dt){const v=p.v,k0=p.sc;if(v.key!==k0){v.key=k0;v.rest=restOf(p)}const q=v.pt,R=v.rest;let cx=0,cy=0;for(const a of q){cx+=a.x/N;cy+=a.y/N}v.cx=cx;v.cy=cy;
+function push(q,W,f,thr){for(const r of W.rects){if(r===thr||!live(r)||q.x<=r.x||q.x>=r.x+r.w||q.y<=r.y||q.y>=r.y+r.h)continue;const a=q.x-r.x,b=r.x+r.w-q.x,c=q.y-r.y,d=r.y+r.h-q.y,m=Math.min(a,b,c,d);if(m===c){q.y=r.y;if(q.vy>0)q.vy*=-.15;q.vx*=f}else if(m===d){q.y=r.y+r.h;q.vy=Math.max(0,q.vy)}else if(m===a){q.x=r.x;q.vx=Math.min(0,q.vx)}else{q.x=r.x+r.w;q.vx=Math.max(0,q.vx)}}}
+function softStep(W,p,dt){const v=p.v,k0=p.sc;if(v.hold>0){v.hold-=dt;return}let thr=p.thru;if(!thr)for(const r of W.rects)if(r.h<=60&&live(r)&&p.x>r.x&&p.x<r.x+r.w&&p.y>r.y-8&&p.y<r.y+r.h+8)thr=r;if(v.key!==k0){v.key=k0;v.rest=restOf(p)}const q=v.pt,R=v.rest;let cx=0,cy=0;for(const a of q){cx+=a.x/N;cy+=a.y/N}v.cx=cx;v.cy=cy;
  if(p.alive){const st=clamp(p.vy/3200,-.2,.24),le=clamp(p.vx/2400,-.2,.2),ca=Math.cos(p.aim),sa=Math.sin(p.aim),bu=(5+p.s.dmg*.13)*p.sc*(1-v.eye*.9)*(p.calm?.4:1),br=p.gr?Math.sin(t*2.6+p.i*2)*.018+Math.sin(p.x*.075)*.05*clamp(Math.abs(p.vx)/300,0,1):0;v.eye*=Math.exp(-9*dt);
   const lag=.93,K=260,c=12;
   for(let i=0;i<N;i++){const a=q[i],r=R[i],l=q[(i+N-1)%N],m=q[(i+1)%N],rl=R[(i+N-1)%N],rm=R[(i+1)%N],d=(r.x*ca+r.y*sa)/Math.hypot(r.x,r.y),b=Math.max(0,d)**6*bu,sx=1-st*.6-br,sy=1+Math.abs(st)*.5+br,tx=p.x+r.x*sx-r.y*le+ca*b,ty=p.y+(r.y-p.h/2)*sy+p.h/2+sa*b;
    a.vx+=((tx-a.x)*K-(a.vx-p.vx*lag)*c+((l.x+m.x)/2-a.x-(rl.x+rm.x)/2+r.x)*420)*dt;a.vy+=((ty-a.y)*K-(a.vy-p.vy*lag)*c+((l.y+m.y)/2-a.y-(rl.y+rm.y)/2+r.y)*420)*dt;
    const ex=a.x-p.x,ey=a.y-p.y,e=Math.hypot(ex,ey),lim=62*p.sc;if(e>lim){a.x=p.x+ex/e*lim;a.y=p.y+ey/e*lim}}}
  else{let s=0,c=0;for(let i=0;i<N;i++){const a=q[i],r=R[i];s+=r.x*(a.y-cy)-r.y*(a.x-cx);c+=r.x*(a.x-cx)+r.y*(a.y-cy)}const an=Math.atan2(s,c),ca=Math.cos(an),sa=Math.sin(an);v.an=an;for(let i=0;i<N;i++){const a=q[i],r=R[i];a.vx+=((cx+r.x*ca-r.y*sa-a.x)*330-a.vx*2.2)*dt;a.vy+=((cy+r.x*sa+r.y*ca-a.y)*330-a.vy*2.2+1900)*dt}}
- for(const a of q){a.x+=a.vx*dt;a.y+=a.vy*dt;push(a,W,p.alive?.9:.86);if(a.x<4){a.x=4;a.vx*=-.4}if(a.x>VW-4){a.x=VW-4;a.vx*=-.4}}
+ for(const a of q){a.x+=a.vx*dt;a.y+=a.vy*dt;push(a,W,p.alive?.9:.86,thr);if(a.x<4){a.x=4;a.vx*=-.4}if(a.x>VW-4){a.x=VW-4;a.vx*=-.4}}
  const f=v.fl,tpx=p.alive?-p.vx*.035:0,tpy=p.alive?clamp(-p.vy*.012,-9,9):0;f.vx+=((tpx-f.x)*210-f.vx*11)*dt;f.x+=f.vx*dt;f.vy+=((tpy-f.y)*210-f.vy*11)*dt;f.y+=f.vy*dt;
  v.lv+=(p.hp-v.lv)*Math.min(1,dt*7);v.lv2+=((clamp(p.vx/900,-.5,.5)-v.lt)*160-v.lv2*5)*dt;v.lt+=v.lv2*dt;v.hit-=dt;v.sh-=dt;v.bl-=dt;if(v.bl<-.1)v.bl=rand(2,5);}
 const path=(q,ox=0,oy=0,c=g)=>{c.beginPath();for(let i=0;i<=N;i++){const a=q[i%N],b=q[(i+1)%N],x=(a.x+b.x)/2+ox,y=(a.y+b.y)/2+oy;i?c.quadraticCurveTo(a.x+ox,a.y+oy,x,y):c.moveTo(x,y)}};
@@ -37,7 +37,7 @@ const kick=v=>{if(!calm)tr=Math.max(tr,v)};
 function fx(e){const[k,a,b,c,d,f]=e,p=typeof a==='number'&&P(W,a),v=p&&p.v;
  switch(k){
  case's':if(!v)return;v.eye=1;for(const q of v.pt){q.vx-=Math.cos(d)*300;q.vy-=Math.sin(d)*300}v.sq=1;flare(b,c,d,clamp(38+f*.5,44,110),col(a),3);spit(b,c,3,col(a),330,{a:d,r:5,l:.28});kick(clamp(f/(a===meI?120:260),.14,.6));if(a===meI&&!calm){const m=clamp(f*.24,7,24);kx+=Math.cos(d)*m;ky+=Math.sin(d)*m}SFX.shot(f);break;
- case'h':{const q=P(W,c);if(q&&q.v){q.v.hit=.12;for(const z of q.v.pt){z.vx+=rand(-260,260)+q.vx*.5;z.vy+=rand(-260,200)}spit(a,b,8,col(c),480,{r:7,st:1,l:.9});flare(a,b,rand(T),clamp(46+d*.5,56,130),col(c),7);ringFx(a,b,clamp(50+d*.6,60,150),col(c),.22);kick(clamp(d/80,.4,.85));SFX.hit(d)}break}
+ case'h':{const q=P(W,c);if(q&&q.v){q.v.hit=.12;for(const z of q.v.pt){z.vx+=rand(-260,260)+q.vx*.5;z.vy+=rand(-260,200)}spit(a,b,8,col(c),480,{r:7,st:1,l:.9});flare(a,b,rand(T),clamp(46+d*.5,56,130),col(c),7);ringFx(a,b,clamp(50+d*.6,60,150),col(c),.22);kick(clamp(d/80,.4,.85));SFX.hit(d);if(f===meI&&c!==meI&&performance.now()-lastConf>70){lastConf=performance.now();SFX.conf(d);if(q&&q.v&&!calm)q.v.hold=clamp(.035+d*.0005,.035,.075)}}break}
  case'b':if(v){v.sh=.32;SFX.block()}break;
  case'r':spit(a,b,8,col(c),500,{g:0,l:.25});kick(.35);SFX.reflect();break;
  case'l':if(v)for(const q of v.pt)if(q.y<p.y)q.vy+=b*.45;SFX.land(b);break;
@@ -53,8 +53,8 @@ function fx(e){const[k,a,b,c,d,f]=e,p=typeof a==='number'&&P(W,a),v=p&&p.v;
  case'c':{const r=W.rects[a];if(r){r.dead=true;spit(r.x+r.w/2,r.y+r.h/2,12,'#3f3429',420,{r:11,l:.8});SFX.land(3000)}break}
  case'v':if(p){p.v=soft(p);ringFx(p.x,p.y,130,col(a));SFX.pick()}break;
  case'q':if(a===meI)SFX.load();break;
- case'd':if(v){for(const q of v.pt){q.vx=p.vx*1.1+rand(-200,200);q.vy=p.vy*.8-420+rand(-200,200)}spit(b,c,11,col(a),560,{r:10,st:1,l:1.1});ringFx(b,c,150,col(a));kick(1);SFX.die()}}}
-let meI=0;
+ case'd':if(v){for(const q of v.pt){q.vx=p.vx*1.1+rand(-200,200);q.vy=p.vy*.8-420+rand(-200,200)}spit(b,c,11,col(a),560,{r:10,st:1,l:1.1});ringFx(b,c,150,col(a));kick(1);SFX.die();if(d===meI&&a!==meI)SFX.down()}}}
+let meI=0,lastConf=0;
 // a power leaves a mark on the body, and more copies make it stronger
 function marksOf(p,ink,ice,c){const v=p.v,q=v.pt,sc=p.sc,m={};for(const k in p.cnt){const w=PW[k];if(w&&w.mark)m[w.mark]=(m[w.mark]||0)+p.cnt[k]}g.lineCap='round';
  const out=(i,h)=>{const a=q[i%N],dx=a.x-v.cx,dy=a.y-v.cy,l=Math.hypot(dx,dy)||1;return[a.x+dx/l*h,a.y+dy/l*h]};

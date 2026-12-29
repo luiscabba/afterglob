@@ -1,7 +1,7 @@
 'use strict';
 // Powers. Each one can be owned once; what stacks is how they work together.
 // [id, name, rarity 0-2, what it does, apply(stats), body mark, icon path on a 48 grid]
-const BASE=()=>({hp:100,dmg:46,bspd:850,bgrav:570,ammo:3,reload:1.7,rate:.48,pel:1,spread:.02,bounce:0,brad:9,steal:0,speed:345,jump:900,jumps:1,grav:1,size:1.35,bcd:4,knock:1,armor:1,guard:.3,
+const BASE=()=>({hp:100,dmg:46,bspd:850,bgrav:570,ammo:3,reload:1.7,rate:.48,pel:1,spread:.02,bounce:0,brad:9,steal:0,speed:345,jump:1005,jumps:1,grav:1,size:1.35,bcd:4,knock:1,armor:1,guard:.3,
  homing:0,boom:0,burn:0,chill:0,grow:0,bgain:0,pierce:0,split:0,arc:0,blast:0,frost:0,dash:0,ring:0,blink:0,brel:0,regen:0,rage:0,revive:0,aura:0,last:0,
  thorn:0,cling:0,slam:0,orb:0,thru:0,rain:0,back:0,jam:0,first:0,finale:0,crit:0,streak:0,stick:0,pool:0,pud:0,pull:0,echo:0,mirror:0,wind:0,bloom:0,
  glide:0,mom:0,perch:0,high:0,trail:0,snake:0,behind:0,stut:0,mine:0,sentry:0,tox:0,mark:0,well:0,swap:0,breaker:0,close:0,sbounce:0,exec:0,hoard:0,price:0,bub:0,pay:0,repel:0,anchor:0,snow:0,over:0,jets:0});
@@ -135,7 +135,7 @@ function statsOf(ids){const s=BASE();let n=0;for(const i of ids)if(PW[i]){PW[i].
  s.hp*=1+s.bloom*n;s.dmg*=1+s.bloom*n;s.dmg=Math.max(3,s.dmg);
  // stacking the same thing keeps helping, a little less each time, and everyone toughens up as the match goes on
  if(s.dmg>46)s.dmg=46*(s.dmg/46)**.85;if(s.hp>100)s.hp=100*(s.hp/100)**.86;s.hp*=1+.07*n;
- s.bcd=Math.max(.7,s.bcd);s.reload=Math.max(.2,s.reload);s.rate=Math.max(.1,s.rate);s.size=Math.min(2.3,Math.max(.6,s.size));s.pel=Math.min(s.pel,13);s.ammo=Math.min(s.ammo,40);s.speed=Math.min(s.speed,900);s.jump=Math.min(s.jump,1150);s.grav=Math.max(.3,s.grav);s.bspd=Math.min(2600,Math.max(420,s.bspd));s.guard=Math.min(1,s.guard);s.crit=Math.min(.9,s.crit);s.orb=Math.min(8,s.orb);s.ring=Math.min(28,s.ring);s.split=Math.min(12,s.split);return s}
+ s.bcd=Math.max(.7,s.bcd);s.reload=Math.max(.2,s.reload);s.rate=Math.max(.1,s.rate);s.size=Math.min(2.3,Math.max(.6,s.size));s.pel=Math.min(s.pel,13);s.ammo=Math.min(s.ammo,40);s.speed=Math.min(s.speed,900);s.jump=Math.min(s.jump,1285);s.grav=Math.max(.3,s.grav);s.bspd=Math.min(2600,Math.max(420,s.bspd));s.guard=Math.min(1,s.guard);s.crit=Math.min(.9,s.crit);s.orb=Math.min(8,s.orb);s.ring=Math.min(28,s.ring);s.split=Math.min(12,s.split);return s}
 function drawHand(rnd,n=5,have=[]){const out=[];let g=0;while(out.length<n&&g++<400){const q=rnd(),r=q<.5?0:q<.86?1:2,pool=POWERS.filter(p=>p.r===r&&!out.includes(p.id)&&!have.includes(p.id));if(pool.length)out.push(pool[rnd()*pool.length|0].id)}
  // now and then one of the five completes a pair you have started
  if(have.length&&rnd()<.4){const m=[...new Set(have)].flatMap(i=>FUSE.filter(q=>q.a===i||q.b===i).map(q=>q.a===i?q.b:q.a)).filter(i=>!have.includes(i)&&!out.includes(i));if(m.length)out[rnd()*n|0]=m[rnd()*m.length|0]}return out}

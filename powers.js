@@ -3,7 +3,8 @@
 // [id, name, rarity 0-2, what it does, apply(stats), body mark, icon path on a 48 grid]
 const BASE=()=>({hp:100,dmg:46,bspd:1000,bgrav:430,ammo:3,reload:1.7,rate:.48,pel:1,spread:.02,bounce:0,brad:9,steal:0,speed:345,jump:900,jumps:1,grav:1,size:1.35,bcd:4,knock:1,armor:1,guard:.3,
  homing:0,boom:0,burn:0,chill:0,grow:0,bgain:0,pierce:0,split:0,arc:0,blast:0,frost:0,dash:0,ring:0,blink:0,brel:0,regen:0,rage:0,revive:0,aura:0,last:0,
- thorn:0,cling:0,slam:0,orb:0,thru:0,rain:0,back:0,jam:0,first:0,finale:0,crit:0,streak:0,stick:0,pool:0,pud:0,pull:0,echo:0,mirror:0,wind:0,bloom:0});
+ thorn:0,cling:0,slam:0,orb:0,thru:0,rain:0,back:0,jam:0,first:0,finale:0,crit:0,streak:0,stick:0,pool:0,pud:0,pull:0,echo:0,mirror:0,wind:0,bloom:0,
+ glide:0,mom:0,perch:0,high:0,trail:0,snake:0,behind:0,stut:0,mine:0,sentry:0,tox:0,mark:0,well:0,swap:0,breaker:0,close:0,sbounce:0,exec:0,hoard:0,price:0,bub:0,pay:0,repel:0,anchor:0,snow:0,over:0,jets:0});
 const POWERS=[
 ['thick','Thick',0,'+50% health',s=>{s.hp*=1.5},'belt','M10 14h28v22H10zM17 21h14v8H17z'],
 ['tiny','Tiny',0,'Smaller and faster, a little weaker',s=>{s.size*=.76;s.speed*=1.12;s.hp*=.92},'','M18 20h12v12H18zM7 7l7 7M41 7l-7 7M7 41l7-7M41 41l-7-7'],
@@ -35,7 +36,7 @@ const POWERS=[
 ['cold','Frost',0,'Hits slow rivals down',s=>{s.chill++;s.dmg*=1.06},'ice','M24 6v36M8 15l32 18M40 15L8 33'],
 ['seek','Seek',1,'Shots curve toward rivals',s=>{s.homing++;s.bspd*=.85},'feel','M8 38c0-18 10-26 26-26M27 5l8 7-8 7M36 30a5 5 0 1 0 .1 0'],
 ['swell','Swell',1,'Shots grow the further they fly',s=>{s.grow+=1.1;s.dmg*=.92},'spot','M10 34a4 4 0 1 0 .1 0M21 26a7 7 0 1 0 .1 0M34 10a11 11 0 1 0 .1 0'],
-['shove','Shove',0,'Shots push rivals much harder',s=>{s.knock+=1.6;s.dmg*=1.12},'','M8 12v24M16 24h24M31 15l9 9-9 9'],
+['shove','Shove',0,'Shots push rivals much harder',s=>{s.knock+=1.6;s.dmg*=1.2},'','M8 12v24M16 24h24M31 15l9 9-9 9'],
 ['drill','Drill',1,'Shots pass through a wall',s=>{s.pierce++;s.dmg*=1.15},'feel','M20 6h10v36H20zM4 24h14M32 24h12M38 18l6 6-6 6'],
 ['skewer','Skewer',1,'Shots pass through a rival',s=>{s.thru++;s.dmg*=1.12},'feel','M5 24h38M36 17l7 7-7 7M20 14a10 10 0 1 0 .1 0'],
 ['shatter','Shatter',2,'Shots break into pieces on impact',s=>{s.split+=4;s.dmg*=.92},'spot','M24 8v14M24 22L10 38M24 22l-5 18M24 22l5 18M24 22l14 16'],
@@ -62,13 +63,71 @@ const POWERS=[
 ['oasis','Oasis',1,'Blocking leaves a healing pool',s=>{s.pool++;s.hp*=1.1},'spot','M8 36c0-6 32-6 32 0s-32 6-32 0M24 8v14M17 15h14'],
 ['sink','Sinkhole',1,'Blocking drags rivals in',s=>{s.pull++;s.bcd*=.9},'','M24 21a3 3 0 1 0 .1 0M24 14a10 10 0 1 1-10 10M24 6A18 18 0 1 1 6 24'],
 ['echo','Twice',2,'Your block goes off again',s=>{s.echo++},'','M18 14a10 10 0 1 0 .1 0M30 14a10 10 0 1 0 .1 0'],
-['mirror','Mirror',1,'Blocked shots fly back at the shooter, harder',s=>{s.mirror++;s.bcd*=.9},'stud','M24 6v36M8 14l10 10L8 34M40 14L30 24l10 10'],
+['mirror','Mirror',1,'Blocked shots fly back at the shooter, harder',s=>{s.mirror++;s.bcd*=.8;s.guard+=.06},'stud','M24 6v36M8 14l10 10L8 34M40 14L30 24l10 10'],
 ['wind','Saved Up',0,'After a block, your next shot hits twice as hard',s=>{s.wind++},'brow','M14 38V22a6 6 0 0 1 12 0v8a4 4 0 0 0 8 0V10M27 16l7-7 7 7'],
 ['late','Late Bloom',2,'Gain health and damage for every power you own',s=>{s.bloom+=.045},'spot','M24 42V22M24 30c-9 0-12-5-12-9 8 0 12 3 12 9M24 26c0-8 4-12 12-13 0 8-4 13-12 13'],
+['glide','Glide',0,'Hold jump to glide down, +15% health',s=>{s.glide++;s.hp*=1.15},'','M6 22c6-10 14-12 18-6 4-6 12-4 18 6M24 16v20M18 30l6 6 6-6'],
+['mom','Momentum',1,'The faster you move, the harder you hit',s=>{s.mom++;s.speed*=1.08},'feel','M6 34h14M4 26h12M8 18h10M22 34a10 10 0 1 0 10-10M32 24l-6-10M26 14h10'],
+['perch','Perch',0,'+40% damage while you stand still',s=>{s.perch++},'brow','M8 40h32M24 40V26M16 26h16M24 6v6M24 18v2M14 12l4 3M34 12l-4 3'],
+['high','High Ground',0,'+35% damage to rivals below you',s=>{s.high++;s.jump*=1.05},'','M6 40h12V28h12V16h12M36 4v8M32 8l4-4 4 4'],
+['trail','Slime Trail',1,'The ground you cross slows rivals',s=>{s.trail++;s.speed*=1.08},'spot','M6 36c4-6 8 4 12-2s8 4 12-2 8 4 12-2M30 24a7 7 0 1 0 .1 0M8 28h8'],
+['lob','Lob',0,'Shots arc high, +45% damage',s=>{s.dmg*=1.45;s.bgrav*=2.1;s.bspd*=.92;s.brad*=1.1},'','M6 38C10 6 34 4 40 32M33 27l7 6 4-8'],
+['snake','Serpent',1,'Shots weave from side to side',s=>{s.snake++;s.dmg*=1.2},'feel','M4 24c5-14 10-14 14 0s9 14 14 0 7-10 10-8M36 12l6 4-3 7'],
+['behind','Backfire',0,'Also shoots behind you',s=>{s.behind++;s.dmg*=1.08},'','M24 18a6 6 0 1 0 .1 0M34 24h10M39 19l5 5-5 5M14 24H4M9 19l-5 5 5 5'],
+['stut','Repeat',1,'Every shot is followed by a weaker one',s=>{s.stut++;s.reload+=.1},'','M8 14l10 10L8 34M22 14l10 10-10 10M38 20v8'],
+['mine','Leftovers',1,'Reloading leaves a mine at your feet',s=>{s.mine++;s.reload*=.92},'stud','M8 36h32M14 36a10 10 0 0 1 20 0M24 26v-8M17 28l-5-6M31 28l5-6'],
+['sentry','Little Helper',2,'Blocking leaves a small copy that shoots',s=>{s.sentry++;s.hp*=1.1},'spot','M8 40c-2-14 4-20 10-20s12 6 10 20zM15 29v3M21 29v3M30 28h12M37 23l5 5-5 5'],
+['tox','Toxin',1,'Hits poison. Worse for big health',s=>{s.tox++},'spot','M18 6h12M20 6v12L10 36a5 5 0 0 0 5 6h18a5 5 0 0 0 5-6L28 18V6M15 30h18'],
+['mark','Marked',1,'Rivals you hit take 25% more for 3 seconds',s=>{s.mark++;s.dmg*=1.05},'brow','M24 14a10 10 0 1 0 .1 0M24 4v10M24 34v10M4 24h10M34 24h10'],
+['well','Heavy Air',2,'Where a shot lands, rivals are dragged in',s=>{s.well++;s.dmg*=1.12},'core','M24 20a4 4 0 1 0 .1 0M8 8l9 9M17 9v8H9M40 8l-9 9M31 9v8h8M8 40l9-9M9 31h8v8M40 40l-9-9M39 31h-8v8'],
+['swap','Trade Places',2,'A hit swaps you with your rival',s=>{s.swap++;s.dmg*=1.25;s.hp*=1.1},'','M10 16h26M29 9l7 7-7 7M38 32H12M19 25l-7 7 7 7'],
+['breaker','Icebreaker',1,'+60% damage to slowed rivals. Hits slow a little',s=>{s.breaker++;s.chill+=.4},'ice','M24 4l12 14-12 26-12-26zM12 18h24M24 4v40M30 26l8 4M18 26l-8 4'],
+['close','Point Blank',0,'Up to +70% damage up close',s=>{s.close++},'brow','M6 14v20M12 14v20M18 24h8M30 12l3 7 7-3-3 8 7 3-7 3 2 7-7-4'],
+['sbounce','Trick Shot',1,'After a bounce, shots turn to a rival',s=>{s.sbounce++;s.bounce+=1;s.dmg*=1.05},'stud','M6 10l14 28L34 14M27 15l8-2 1 8M38 32a4 4 0 1 0 .1 0'],
+['exec','Finisher',1,'Rivals low on health go down at once',s=>{s.exec++;s.dmg*=1.05},'crack','M10 38L34 14M28 8l12 12M34 14l6-6M8 32l8 8'],
+['hoard','Full Pockets',0,'+7% damage for every shot you have left',s=>{s.hoard++;s.ammo+=1},'','M10 18h28v22H10zM16 18c0-12 16-12 16 0M18 26v8M24 26v8M30 26v8'],
+['price','Blood Price',2,'+80% damage, each shot costs 4 health',s=>{s.dmg*=1.8;s.price+=4;s.hp*=1.1},'crack','M24 6c8 11 12 16 12 23a12 12 0 0 1-24 0c0-7 4-12 12-23M18 28h12M24 22v12'],
+['bub','Bubble',1,'A bubble eats one hit, then grows back',s=>{s.bub++},'belt','M24 6a18 18 0 1 0 .1 0M14 20a11 11 0 0 1 7-7'],
+['pay','Payback',1,'When you are hit, you shoot back',s=>{s.pay++;s.hp*=1.15},'thorn','M6 16h18a10 10 0 0 1 0 20h-4M27 29l-7 7 7 7M6 10v12'],
+['repel','Repel',1,'Shots bend away from you',s=>{s.repel++},'','M24 19a5 5 0 1 0 .1 0M6 8c14 4 14 28 0 32M42 8c-14 4-14 28 0 32'],
+['anchor','Anchor',0,'Hits barely move you, +30% health',s=>{s.anchor++;s.hp*=1.3},'belt','M24 14v26M16 20h16M24 6a4 4 0 1 0 .1 0M8 28c2 8 8 12 16 12s14-4 16-12'],
+['snow','Snowball',2,'Each rival you drop heals you and adds 35% damage',s=>{s.snow++;s.hp*=1.15},'spot','M30 14a13 13 0 1 0 .1 0M4 20l8 4M4 10l12 6M6 32l6 0'],
+['over','Overclock',1,'Fire rate climbs while you keep shooting',s=>{s.over++;s.ammo+=2},'core','M8 34a17 17 0 1 1 32 0M24 32l9-13M12 22l3 2M24 13v4'],
+['quick','Quick Hands',0,'+20% fire rate, reload 25% faster',s=>{s.rate/=1.2;s.reload*=.75},'','M10 38V22a4 4 0 0 1 8 0v-8a4 4 0 0 1 8 0v8a4 4 0 0 1 8 0v8c0 8-6 12-12 12-8 0-12-4-12-4M36 8h8M34 14h6'],
+['allr','All-Rounder',1,'+15% health, damage, speed and fire rate',s=>{s.hp*=1.15;s.dmg*=1.15;s.speed*=1.15;s.rate/=1.15},'belt','M24 6l4 13 14-1-11 8 5 13-12-8-12 8 5-13-11-8 14 1z'],
+['jets','Jump Jets',1,'Air jumps blast whoever is under you',s=>{s.jets++;s.jumps++},'spring','M16 8h16v14H16zM18 22l-4 8M30 22l4 8M18 34v8M24 30v12M30 34v8'],
 ['grab','Grab Bag',1,'Two random common powers',s=>{},'','M12 18h24l4 24H8zM17 18c0-14 14-14 14 0M20 28h.1M28 34h.1'],
 ['copy','Copycat',2,'Copy a random power from the leader',s=>{},'','M8 8h22v22H8zM18 34v6h22V18h-6'],
 ].map(([id,name,r,txt,f,mark,ic])=>({id,name,r,txt,f,mark,ic}));
 const PW=Object.fromEntries(POWERS.map(p=>[p.id,p]));for(const p of POWERS)if(self.Path2D)p.path=new Path2D(p.ic);
-function statsOf(ids){const s=BASE();let n=0;for(const i of ids)if(PW[i]){PW[i].f(s);n++}
+// Pairs. Own both and a third effect joins in for free
+const FUSE=[
+['ember','puddle','Wildfire','Your fires burn hotter and wider',s=>{s.pud++;s.burn+=.45}],
+['cold','breaker','Deep Freeze','Slows last longer, and blocking freezes',s=>{s.chill++;s.frost++}],
+['bounce','sbounce','Pinball','3 more bounces, each one stronger',s=>{s.bounce+=3;s.bgain+=.2}],
+['split','spray','Swarm','Shots home in, +4 ammo',s=>{s.homing+=.7;s.ammo+=4}],
+['burst','sticky','Demolition','Bigger blasts',s=>{s.boom++;s.stick++}],
+['fang','fury','Bloodlust','Heal more, rage harder',s=>{s.steal+=.25;s.rage++}],
+['thick','crust','Fortress','+25% health, take 15% less',s=>{s.hp*=1.25;s.armor*=.85}],
+['guard','mirror','Duelist','Block far more often',s=>{s.bcd*=.7;s.mirror++}],
+['lunge','blink','Phantom','Your blocks strike whoever is near',s=>{s.bcd*=.75;s.blast++}],
+['moon','sentry','Entourage','Two more satellites',s=>{s.orb+=2}],
+['zip','drill','Needle','Straight through two more walls',s=>{s.bspd*=1.25;s.pierce+=2;s.bgrav*=.2;s.dmg*=1.12}],
+['heavy','shove','Cannon','+20% damage, huge push',s=>{s.dmg*=1.2;s.knock+=1.5}],
+['tox','trail','Swamp','Deeper slime, stronger poison',s=>{s.tox++;s.trail++}],
+['airy','glide','Cloud','One more air jump, stronger from above',s=>{s.jumps++;s.high++}],
+['comeback','skewer','Boomerang','Shots pass through 2 more rivals',s=>{s.thru+=2;s.dmg*=1.1}],
+['lucky','streak','Hot Hand','Luck and streaks both climb',s=>{s.crit+=.15;s.streak++}],
+['mine','burst','Minefield','More mines, bigger blasts',s=>{s.mine++;s.boom++}],
+['flop','jets','Meteor','Your landings shake the room',s=>{s.slam+=2}],
+['encore','grudge','Unfinished','Return with more, leave with a bang',s=>{s.last+=2;s.hp*=1.2}],
+['rapid','over','Engine','+20% fire rate, +5 ammo',s=>{s.rate/=1.2;s.ammo+=5}],
+['repel','bub','Aura','Shots bend further, the bubble returns sooner',s=>{s.repel++;s.bub++}],
+['perch','ambush','Sharpshooter','Flat, fast first shots',s=>{s.bspd*=1.25;s.bgrav*=.5;s.first++}],
+].map(([a,b,name,txt,f])=>({a,b,name,txt,f}));
+const fused=ids=>FUSE.filter(q=>ids.includes(q.a)&&ids.includes(q.b)),pairOf=(id,ids)=>ids.includes(id)?null:FUSE.find(q=>q.a===id&&ids.includes(q.b)||q.b===id&&ids.includes(q.a));
+function statsOf(ids){const s=BASE();let n=0;for(const i of ids)if(PW[i]){PW[i].f(s);n++}for(const q of fused(ids))q.f(s);
  s.hp*=1+s.bloom*n;s.dmg*=1+s.bloom*n;s.dmg=Math.max(3,s.dmg);s.bcd=Math.max(.7,s.bcd);s.reload=Math.max(.2,s.reload);s.rate=Math.max(.1,s.rate);s.size=Math.min(2.3,Math.max(.6,s.size));s.pel=Math.min(s.pel,13);s.ammo=Math.min(s.ammo,40);s.speed=Math.min(s.speed,900);s.jump=Math.min(s.jump,1150);s.grav=Math.max(.3,s.grav);s.bspd=Math.min(2600,Math.max(420,s.bspd));s.guard=Math.min(1,s.guard);s.crit=Math.min(.9,s.crit);s.orb=Math.min(8,s.orb);s.ring=Math.min(28,s.ring);s.split=Math.min(12,s.split);return s}
-function drawHand(rnd,n=5){const out=[];let g=0;while(out.length<n&&g++<400){const q=rnd(),r=q<.5?0:q<.86?1:2,pool=POWERS.filter(p=>p.r===r&&!out.includes(p.id));if(pool.length)out.push(pool[rnd()*pool.length|0].id)}return out}
+function drawHand(rnd,n=5,have=[]){const out=[];let g=0;while(out.length<n&&g++<400){const q=rnd(),r=q<.5?0:q<.86?1:2,pool=POWERS.filter(p=>p.r===r&&!out.includes(p.id));if(pool.length)out.push(pool[rnd()*pool.length|0].id)}
+ // now and then one of the five completes a pair you have started
+ if(have.length&&rnd()<.4){const m=[...new Set(have)].flatMap(i=>FUSE.filter(q=>q.a===i||q.b===i).map(q=>q.a===i?q.b:q.a)).filter(i=>!have.includes(i)&&!out.includes(i));if(m.length)out[rnd()*n|0]=m[rnd()*m.length|0]}return out}

@@ -96,7 +96,7 @@ function movePlayer(W,p,dt,emit){const s=p.s,k=p.k,press=k&~p.pk,rg=(s.rage&&p.h
  p.vy+=s.grav*(p.vy<0?(k&J)?2200:3000:3225)*dt; // quick off the ground, short hang, heavy fall. Same height as ever
  if(p.wall&&dir===p.wall){const m=s.cling?0:170;if(p.vy>m)p.vy=m;if(s.cling)p.aj=s.jumps}
  if(s.glide&&(k&J)&&p.vy>0&&!p.gr)p.vy=Math.min(p.vy,Math.max(70,190-50*s.glide));
- p.vy=Math.min(p.vy,1600);
+ p.vy=clamp(p.vy,-1900,1600);p.vx=clamp(p.vx,-1800,1800); // whatever threw you, never fast enough to pass through a wall
  p.x+=p.vx*dt;p.wall=0;
  for(const r of W.rects)if(live(r)&&!same(r,p.thru)&&r.t!=='hot'&&over(p,r)){if(p.y+p.h/2-r.y<9){p.y=r.y-p.h/2;continue}
   if(p.x<r.x+r.w/2){p.x=r.x-p.w/2;p.wall=1}else{p.x=r.x+r.w+p.w/2;p.wall=-1}if(p.vx*p.wall>0)p.vx=0}
@@ -167,6 +167,8 @@ function step(W,dt){const em=(...a)=>W.ev.push(a);W.t+=dt;moveRects(W,W.t);
    for(const r of W.rects)if(r.t==='hot'&&over(p,r)&&p.bt<=0){hurt(W,p,14,-1,em);p.vy=-983;p.vx+=rand(-200,200)}
    if(!p.alive)continue}
   movePlayer(W,p,dt,(k,a,b)=>{em(k,a,b);if(k==='l'&&s.slam&&b>650)boom(W,p.x,p.y+p.h/2,115+25*s.slam,15*s.slam,p.i,em);});p.k=raw;
+  // swapped, grown or thrown into a block: climb out of it
+  if(W.rects.some(r=>live(r)&&r.t!=='hot'&&p.x>r.x+6&&p.x<r.x+r.w-6&&p.y>r.y+6&&p.y<r.y+r.h-6)){p.stk=(p.stk||0)+dt;if(p.stk>.15){p.stk=0;const q=W.sp.reduce((a,b)=>Math.hypot(a[0]-p.x,a[1]-p.y)<Math.hypot(b[0]-p.x,b[1]-p.y)?a:b),free=(x,y)=>x>50&&x<VW-50&&y>40&&!W.rects.some(r=>live(r)&&r.t!=='hot'&&over({x,y,w:p.w,h:p.h},r));let hit=null;for(let R_=30;R_<=420&&!hit;R_+=30)for(let i=0;i<12&&!hit;i++){const a=-Math.PI/2+i*Math.PI/6,x=p.x+Math.cos(a)*R_,y=p.y+Math.sin(a)*R_;if(free(x,y))hit=[x,y]}[p.x,p.y]=hit||[q[0],Math.min(q[1],W.water-120)];p.vx=p.vy=0;p.gr=null}}else p.stk=0;
   if(p.y+p.h/2>W.water){em('z',p.i,Math.round(p.x));p.y=W.water-p.h/2-2;p.vy=-1508;p.vx=(VW/2-p.x)*.4;p.aj=s.jumps;hurt(W,p,s.hp*(W.t>66?.6:.3),-1,em,{raw:1})}}
  for(const z of W.zones){z.l-=dt;if(z.k>1){zone(W,z,dt,em);continue}for(const q of W.players)if(q.alive&&Math.abs(q.x-z.x)<z.r&&q.y+q.h/2>z.y-60&&q.y-q.h/2<z.y+20){if(z.k===1){if(!foe(W,q.i,z.o)||q.i===z.o)q.hp=Math.min(q.s.hp,q.hp+16*z.n*dt)}else if(foe(W,q.i,z.o))hurt(W,q,15*z.n*dt,z.o,em,{dot:1})}}W.zones=W.zones.filter(z=>z.l>0);
  // bullets
@@ -176,7 +178,7 @@ function step(W,dt){const em=(...a)=>W.ev.push(a);W.t+=dt;moveRects(W,W.t);
   if(s.homing&&!b.crumb&&o){const q=near(W,o,b.x,b.y);if(q&&Math.hypot(q.x-b.x,q.y-b.y)<740){const v=Math.hypot(b.vx,b.vy),a=Math.atan2(b.vy,b.vx);let d=Math.atan2(q.y-b.y,q.x-b.x)-a;d=Math.atan2(Math.sin(d),Math.cos(d));const n=a+clamp(d,-3.2*s.homing*dt,3.2*s.homing*dt);b.vx=Math.cos(n)*v;b.vy=Math.sin(n)*v}}
   if(s.snake&&!b.crumb){const w=Math.cos(b.age*15)*5.4*Math.min(1.6,.8+.2*s.snake)*dt,c=Math.cos(w),n=Math.sin(w),x=b.vx;b.vx=x*c-b.vy*n;b.vy=x*n+b.vy*c}
   for(const q of W.players)if(q.s.repel&&q.alive&&foe(W,q.i,b.o)){const dx=b.x-q.x,dy=b.y-q.y,d=Math.hypot(dx,dy);if(d<230&&d>1){const v=Math.hypot(b.vx,b.vy)||1,side=(b.vx*dy-b.vy*dx)>=0===b.vx>=0?1:-1,f=(1-d/230)*5200*Math.min(1.6,(v/1000)**2)*q.s.repel*dt;b.vx-=b.vy/v*f*side*Math.sign(b.vx||1);b.vy+=Math.abs(b.vx)/v*f*side}}
-  b.vy+=b.g*dt*(s.homing?.35:1);const dist=Math.hypot(b.vx,b.vy)*dt,n=Math.min(90,Math.max(1,Math.ceil(dist/10)));b.fly+=dist;
+  b.vy+=b.g*dt*(s.homing?.35:1);{const v=Math.hypot(b.vx,b.vy);if(v>3400){b.vx*=3400/v;b.vy*=3400/v}}const dist=Math.hypot(b.vx,b.vy)*dt,n=Math.min(90,Math.max(1,Math.ceil(dist/10)));b.fly+=dist;
   for(let i=0;i<n&&!dead;i++){const ox=b.x,oy=b.y;b.x+=b.vx*dt/n;b.y+=b.vy*dt/n;let hx=0,hy=0,hr=null;
    for(let u=0;u<RP.length;u++){const r=RP[u];if(b.y<(r.dead?r.y1:r.y)&&b.y>-400)for(const i of[0,1])if(r.rope[i]>0){const X=ropeX(r,i);if(((ox-X)*(b.x-X)<=0&&ox!==b.x||Math.abs(b.x-X)<b.r*.6)&&!(b.rp&&b.rp.includes(u*2+i))){(b.rp=b.rp||[]).push(u*2+i);hurtRope(W,r,i,Math.max(b.d*1.9,30),em,b.y)}}}
    for(const r of W.rects)if(live(r)&&r.t!=='hot'&&b.x+b.r*.6>r.x&&b.x-b.r*.6<r.x+r.w&&b.y+b.r*.6>r.y&&b.y-b.r*.6<r.y+r.h){hr=r;(ox<=r.x-b.r*.55||ox>=r.x+r.w+b.r*.55)?hx=1:hy=1;break}

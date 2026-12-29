@@ -80,7 +80,7 @@ function hopMe(){if(role==='host')hopAll(me);else{hop(me);conn?.open&&conn.send(
 function hopAll(i){hop(i);for(const[c,j]of guests)if(j!==i&&c.open)c.send({t:'hop',i})}
 // ---------- network
 // raise this with every release. Only the same version can play together
-const VER='0.11',PRE='gloob-'+VER.replace('.','-')+'-',AL='ABCDEFGHJKLMNPQRSTUVWXYZ',cfg=()=>{const b=Q.get('broker');return b?{host:b.split(':')[0],port:+b.split(':')[1],path:'/',secure:false}:{}},boxed=()=>!!self.claude||/claude/.test(location.hostname);
+const VER='0.12',PRE='gloob-'+VER.replace('.','-')+'-',AL='ABCDEFGHJKLMNPQRSTUVWXYZ',cfg=()=>{const b=Q.get('broker');return b?{host:b.split(':')[0],port:+b.split(':')[1],path:'/',secure:false}:{}},boxed=()=>!!self.claude||/claude/.test(location.hostname);
 let lp=null,job=0,reN=0,gone=false;const loadPeer=()=>self.Peer?Promise.resolve():lp||(lp=['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'].reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=Q.get('peer')||u;s.onload=ok;s.onerror=no;document.head.append(s)})),Promise.reject()).catch(e=>{lp=null;throw e}));
 if(!boxed())addEventListener('load',()=>setTimeout(()=>loadPeer().catch(()=>{}),500)); // fetched early so Host and Join open at once
 const cid=(()=>{try{let c=sessionStorage.getItem('ag-cid');if(!c)sessionStorage.setItem('ag-cid',c=Math.random().toString(36).slice(2)+Date.now().toString(36));return c}catch{return Math.random().toString(36).slice(2)}})(); // lets you back into your own seat
@@ -132,7 +132,7 @@ function snapIn(d){if(!W||!M||d.mi!==W.mi||!Array.isArray(d.p)||d.n<=snapSeen)re
  const old=new Map(W.bullets.map(b=>[b.id,b]));W.bullets=d.b.map(a=>{let b=old.get(a[0]);if(!b){const q=a[6]===me&&W.ghost&&W.ghost.shift();b={id:a[0],x:q?q.x:a[1],y:q?q.y:a[2],tr:q?q.tr:[]}}{const X=a[1]+a[3]*late,Y=a[2]+a[4]*late,k=Math.hypot(X-b.x,Y-b.y)>160?1:.35;b.x+=(X-b.x)*k;b.y+=(Y-b.y)*k}b.vx=a[3];b.vy=a[4];b.r=a[5];b.o=clamp(a[6]|0,0,3);b.g=a[7];b.fly=a[8];b.gr=P(W,b.o)?.s.grow||0;return b});}
 // my own shots and blocks were already shown the moment I pressed
 let shots=[],blockAt=0;
-function events(l){if(!Array.isArray(l))return;for(const e of l){if(!Array.isArray(e))continue;if(e[1]===me&&e[0]==='s'&&shots.length){shots.shift();continue}if(e[1]===me&&e[0]==='b'&&performance.now()-blockAt<500){blockAt=0;continue}fx(e)}}
+function events(l){if(!Array.isArray(l))return;for(const e of l){if(!Array.isArray(e))continue;if(e[1]===me&&e[0]==='s'&&shots.length){shots.shift();continue}if(e[1]===me&&e[0]==='b'&&performance.now()-blockAt<500){blockAt=0;continue}try{fx(e)}catch(x){recover(x)}}}
 function guestStep(dt){if(latch){tapK=latch;tapN=3}const k=keys|md|(tapN>0?tapK:0);if(tapN>0)tapN--;latch=0;W.t+=dt;moveRects(W,W.t);for(const p of W.players){if(!p.alive)continue;if(p.i===me){p.k=W.frozen?0:k;p.aim=r2(aim(p));predict(p,dt);movePlayer(W,p,dt);if(p.y+p.h/2>W.water)p.y=W.water-p.h/2;hist.push({s:++seq,x:p.x,y:p.y,vx:p.vx,vy:p.vy});if(hist.length>120)hist.shift()}
   else if(p.tx!==undefined){p.tx+=p.vx*dt;p.ty+=p.vy*dt;const k=Math.min(1,dt*28);p.x+=(p.tx-p.x)*k;p.y+=(p.ty-p.y)*k;let q=p.ta-p.aim;q=Math.atan2(Math.sin(q),Math.cos(q));p.aim+=q*Math.min(1,dt*22)}}
  for(const b of W.bullets){b.vy+=b.g*dt;b.x+=b.vx*dt;b.y+=b.vy*dt}
@@ -158,24 +158,28 @@ addEventListener('keyup',e=>{if(e.code==='Tab')sheetOn=false;keys&=~(KM[e.code]|
 addEventListener('mousemove',e=>{if(usedTouch&&TOUCH&&!e.movementX&&!e.movementY)return;mx=e.clientX;my=e.clientY;if(!TOUCH)usedTouch=false;if(M&&focus()){const w=wpt();let b=-1;M.hands[me].forEach((_,i)=>{const o=spot(i);if(Math.hypot(o.x-w.x,o.y+15-w.y)<64)b=i});if(b>=0)setHover(b)}});
 cv.addEventListener('mousedown',e=>{audio();mx=e.clientX;my=e.clientY;if(!M)return;if(!inFight())return stageTap(mx,my,false);const k=e.button===2?B:F;md|=k;latch|=k});
 addEventListener('mouseup',e=>{md&=~(e.button===2?B:F)});addEventListener('contextmenu',e=>e.preventDefault());addEventListener('touchend',audio);
-// ---------- phone controls: left thumb moves, touch anywhere else to shoot there, plus jump and block
+// ---------- phone controls. The stick has no fixed place: it appears under the thumb and trails behind it, so it
+// can never slip away and turning round is always one short slide. Down drops through a ledge, up does nothing
+// left thumb moves, touch anywhere else to shoot there, plus jump and block
 const th={},on=(n,f)=>cv.addEventListener(n,e=>{e.preventDefault();usedTouch=true;document.activeElement?.blur?.();for(const c of e.changedTouches)f(c)},{passive:false});
 let lefty=false;try{lefty=localStorage.getItem('ag-left')==='1'}catch{}let safe={l:0,r:0,b:0};const readSafe=()=>{const s=getComputedStyle($('safe'));safe={l:parseFloat(s.paddingLeft)||0,r:parseFloat(s.paddingRight)||0,b:parseFloat(s.paddingBottom)||0}};readSafe();addEventListener('resize',readSafe);
-const pads=()=>{const w=cv.clientWidth,q=cv.clientHeight,b=q-Math.max(safe.b+6,14);const m=x=>lefty?w-x:x,l=lefty?safe.r:safe.l,e=lefty?safe.l:safe.r;return{mv:[m(l+100),b-84,46],jp:[m(w-e-62),b-48,36],bl:[m(w-e-154),b-40,30]}};
+const TRAIL=24,DEAD=7,rest_={x:null,y:null};let stickA=0;const pads=()=>{const w=cv.clientWidth,q=cv.clientHeight,b=q-Math.max(safe.b+6,14);const m=x=>lefty?w-x:x,l=lefty?safe.r:safe.l,e=lefty?safe.l:safe.r;return{mv:[clamp(rest_.x??m(l+112),60,w-60),clamp(rest_.y??b-88,90,q-52),42],jp:[m(w-e-62),b-48,36],bl:[m(w-e-154),b-40,30]}};
 const buzz=n=>{try{navigator.vibrate?.(n)}catch{}};
 function held(){let k=0,f=0;for(const i in th){const s=th[i];if(s.b==='jp')k|=J;if(s.left)k|=s.d;if(s.fire)f=F}keys=k;md=f}
-on('touchstart',c=>{const x=c.clientX,y=c.clientY;if(!M)return;if(!inFight())return stageTap(x,y,true);if(sheetOn){if(!tapHot(x,y)){sheetOn=false;tapped=null}return}const p=pads(),hit=k=>Math.hypot(x-p[k][0],y-p[k][1])<p[k][2]*1.45,home=(k,q)=>Math.hypot(x-p[k][0],y-p[k][1])<q?p[k]:[x,y];
+on('touchstart',c=>{const x=c.clientX,y=c.clientY;if(!M)return;if(!inFight())return stageTap(x,y,true);if(sheetOn){if(!tapHot(x,y)){sheetOn=false;tapped=null}return}const p=pads(),hit=k=>Math.hypot(x-p[k][0],y-p[k][1])<p[k][2]*1.45;
  if(hit('jp')){th[c.identifier]={b:'jp'};latch|=J;buzz(8)}else if(hit('bl')){th[c.identifier]={b:'bl'};latch|=B;buzz(12)}
- else if((lefty?cv.clientWidth-x:x)<cv.clientWidth*.4&&y>cv.clientHeight*.3&&!Object.values(th).some(s=>s.left)){const o=home('mv',80),ax=clamp(o[0],x-14,x+14),dx=x-ax;th[c.identifier]={x0:o[0],y0:o[1],ax,x,y,left:1,oy:y,d:dx>7?R:dx<-7?L:0}}
+ else if((lefty?cv.clientWidth-x:x)<cv.clientWidth*.44&&y>cv.clientHeight*.2&&!Object.values(th).some(s=>s.left))th[c.identifier]={bx:x,by:y,x,y,left:1,d:0}
  else{const s=th[c.identifier]={x,y,fire:1},me_=W&&P(W,me);if(me_)touchAim(me_,s);latch|=F}held()});
-on('touchmove',c=>{const s=th[c.identifier];if(!s||s.b)return;s.x=c.clientX;s.y=c.clientY;if(s.left){s.ax=clamp(s.ax,s.x-14,s.x+14);const dx=s.x-s.ax;s.d=dx>4?R:dx<-4?L:0;if(y_(s)<0)s.oy=s.y;if(y_(s)>30&&Math.abs(s.y-s.oy)>Math.abs(s.x-(s.lx??s.x))){latch|=DN;s.oy=s.y+9;buzz(6)}s.lx=s.lx===undefined?s.x:s.lx+(s.x-s.lx)*.3}held()});
-const y_=s=>s.y-s.oy;const lift=c=>{if(!th[c.identifier])return;delete th[c.identifier];held()};on('touchend',lift);on('touchcancel',lift);
+on('touchmove',c=>{const s=th[c.identifier];if(!s||s.b)return;s.x=c.clientX;s.y=c.clientY;if(s.left){s.bx=clamp(s.bx,s.x-TRAIL,s.x+TRAIL);const dx=s.x-s.bx,dy=s.y-s.by;s.d=dx>DEAD?R:dx<-DEAD?L:0;if(dy>28&&dy>Math.abs(dx)*1.15){latch|=DN;s.by=s.y;buzz(6)}else s.by=clamp(s.by,s.y-TRAIL-8,s.y+TRAIL)}held()});
+const lift=c=>{const s=th[c.identifier];if(!s)return;if(s.left){rest_.x=s.bx;rest_.y=s.by}delete th[c.identifier];held()};on('touchend',lift);on('touchcancel',lift);
 function thumbs(){if(!usedTouch)return;const d=cv.width/cv.clientWidth,p=pads(),me_=P(W,me);if(!me_||!me_.alive)return;g.setTransform(d,0,0,d,0,0);g.strokeStyle=g.fillStyle='#e6d8c0';g.lineWidth=1.2;let L_=null,A_=null,on={};for(const k in th){const s=th[k];if(s.b)on[s.b]=1;else if(s.left)L_=s;else A_=s}
- const ring=(x,y,q,a)=>{g.globalAlpha=a;g.beginPath();g.arc(x,y,q,0,T);g.stroke()},knob=(s,q,m,x,y)=>{const o=s?[s.x0,s.y0]:[x,y];ring(o[0],o[1],q,s?.42:.2);let X=o[0],Y=o[1];if(s&&s.left)X+=s.d===R?30:s.d===L?-30:0;g.globalAlpha=s?.5:.16;g.beginPath();g.arc(X,Y,13,0,T);g.fill()};
- knob(L_,p.mv[2],44,p.mv[0],p.mv[1]);if(A_)ring(A_.x,A_.y,34,.4);
+ const ring=(x,y,q,a)=>{g.globalAlpha=a;g.beginPath();g.arc(x,y,q,0,T);g.stroke()},dot=(x,y,q,a)=>{g.globalAlpha=a;g.beginPath();g.arc(x,y,q,0,T);g.fill()};
+ // the ring is where the stick is, the big dot is your thumb, the side dots light up with the way you go
+ stickA+=((L_?1:0)-stickA)*.2;{const x=L_?L_.bx:p.mv[0],y=L_?L_.by:p.mv[1],q=p.mv[2];ring(x,y,q,.14+.24*stickA);for(const s of[-1,1])dot(x+s*(q+11),y,L_&&L_.d===(s>0?R:L)?4.5:2.4,L_&&L_.d===(s>0?R:L)?.9:.22+.15*stickA);dot(L_?clamp(L_.x,x-TRAIL,x+TRAIL):x,L_?clamp(L_.y,y-TRAIL,y+TRAIL):y,15,L_?.62:.16)}
+if(A_)ring(A_.x,A_.y,34,.4);
  for(const k of['jp','bl']){const[x,y,q]=p[k],cd=k==='bl'&&me_.bc>0;ring(x,y,q,on[k]?.8:cd?.14:.34);if(cd){g.globalAlpha=.8;g.beginPath();g.arc(x,y,q,-1.57,-1.57+T*(1-me_.bc/me_.s.bcd));g.stroke()}if(on[k]){g.globalAlpha=.16;g.beginPath();g.arc(x,y,q,0,T);g.fill()}
   g.globalAlpha=cd?.25:.75;g.beginPath();if(k==='jp'){g.moveTo(x-8,y+4);g.lineTo(x,y-5);g.lineTo(x+8,y+4)}else{g.moveTo(x,y-9);g.lineTo(x+8,y-5);g.lineTo(x+8,y+2);g.quadraticCurveTo(x+6,y+8,x,y+11);g.quadraticCurveTo(x-6,y+8,x-8,y+2);g.lineTo(x-8,y-5);g.closePath()}g.stroke()}
- if(!hintDone){g.globalAlpha=.85;const n=(s,k,o)=>text(s,p[k][0],p[k][1]+o,12,'#e6d8c0');n('Move','mv',-58);text('Touch to shoot',cv.clientWidth*(lefty?.32:.68),cv.clientHeight*.3,12,'#e6d8c0');n('Jump','jp',-48);n('Block','bl',-42)}g.globalAlpha=1}
+ if(!hintDone){g.globalAlpha=.85;const n=(s,k,o)=>text(s,p[k][0],p[k][1]+o,12,'#e6d8c0');n('Move','mv',-56);text('Touch to shoot',cv.clientWidth*(lefty?.32:.68),cv.clientHeight*.3,12,'#e6d8c0');n('Jump','jp',-48);n('Block','bl',-42)}g.globalAlpha=1}
 // the path a shot will take, only while the aim thumb is down
 function sight(){if(!usedTouch||!Object.values(th).some(s=>s.fire))return;const p=P(W,me);if(!p||!p.alive)return;const a=aim(p),s=p.s;g.fillStyle=col(me);for(let i=2;i<13;i++){const m=i*.034*1050/s.bspd,x=p.x+Math.cos(a)*s.bspd*m,y=p.y+Math.sin(a)*s.bspd*m+.5*s.bgrav*m*m;if(W.rects.some(q=>live(q)&&x>q.x&&x<q.x+q.w&&y>q.y&&y<q.y+q.h))break;g.globalAlpha=.75*(1-i/14);g.beginPath();g.arc(x,y,3,0,T);g.fill()}g.globalAlpha=1}
 // a bar on the screen edge for rivals out of view
@@ -187,7 +191,7 @@ let last=performance.now(),acc=0;
 function attract(){teams=false;const pk=['cold','split','seek','prickle'];W={mi:0,t:0,rects:[{x:-2500,y:SY,w:6600,h:6000,t:'solid'}],bullets:[],zones:[],water:9999,over:0,ev:[],players:[0,1,2,3].map(i=>{const s=statsOf([pk[i]]),sc=.95,h=54*sc;const p={i,x:500+i*200,y:SY-h/2,vx:0,vy:0,aim:0,s,sc,w:46*sc,h,hp:s.hp,ammo:3,re:0,bt:0,bc:0,slow:0,burnT:0,alive:true,calm:true,gr:{},cnt:{[pk[i]]:1},parts:[]};p.v=soft(p);return p})};clearFx();cam.x=800;cam.y=450;cam.z=1}
 function one(){t+=DT;const sl=W&&W.over>0&&W.over<.75?.28:1;
  if(role==='menu'){for(const p of W.players){p.aim=(p.i<2?0:Math.PI)+(p.i<2?1:-1)*(Math.sin(t*.45+p.i*1.7)*.6-.25);for(let i=0;i<2;i++)softStep(W,p,DT/2)}fxStep(W,DT);return}
- if(role==='host'){if(inFight()){const p=P(W,me);if(p){p.k=keys|md;p.latch|=latch;p.aim=aim(p)}latch=0;if(guests.size)feed(DT);step(W,DT*sl);for(const e of W.ev){fx(e);if(guests.size)outEv.push(e)}W.ev=[];if(++frameN%2===0&&guests.size)snapOut()}flow(DT)}
+ if(role==='host'){if(inFight()){const p=P(W,me);if(p){p.k=keys|md;p.latch|=latch;p.aim=aim(p)}latch=0;if(guests.size)feed(DT);step(W,DT*sl);for(const e of W.ev){if(guests.size)outEv.push(e);try{fx(e)}catch(x){recover(x)}}W.ev=[];if(++frameN%2===0&&guests.size)snapOut()}flow(DT)}
  else{if(inFight()&&W)guestStep(DT*sl);if(M&&M.T>0)M.T-=DT}
  if(inFight()&&W){for(const p of W.players)for(let i=0;i<2;i++)softStep(W,p,DT*sl/2);fxStep(W,DT*sl)}else if(S&&M){stageStep(DT);fxStep(S,DT)}else latch=0}
 // frame times wobble a little even when the screen does not, so this follows the screen's real rhythm
@@ -198,12 +202,14 @@ const undo=[];function between(w,a){undo.length=0;if(!w||a>=.999)return;const se
  for(const p of w.players){const v=p.v,o=v&&v.o;if(!o||o.cx===undefined||Math.hypot(p.x-o.x,p.y-o.y)>130)continue;for(let i=0;i<v.pt.length;i++){mid(v.pt[i],'x',o.p[i][0]);mid(v.pt[i],'y',o.p[i][1])}mid(v,'cx',o.cx);mid(v,'cy',o.cy);mid(p,'x',o.x);mid(p,'y',o.y);mid(v,'gx',o.gx);mid(v,'gy',o.gy);mid(v,'ga',o.ga);for(const r of v.ar)for(const q of r.p){mid(q,'x',q.lx);mid(q,'y',q.ly)}}
  for(const b of w.bullets)if(b.ox!==undefined){mid(b,'x',b.ox);mid(b,'y',b.oy)}for(const m of w.rects)if(m.t==='move'&&m.lx!==undefined){mid(m,'x',m.lx);mid(m,'y',m.ly)}if(w.lw!==undefined)mid(w,'water',w.lw)}
 const putBack=()=>{for(let i=undo.length-3;i>=0;i-=3)undo[i][undo[i+1]]=undo[i+2];undo.length=0};
-function tick(now){const n=now||performance.now();acc+=now?steady((n-last)/1000):Math.min(.3,Math.max(0,(n-last)/1000));last=n;let k=0;while(acc>=DT&&k++<20){acc-=DT;const w=inFight()||!M?W:S;if(w)mark(w);one()}if(k>19)acc=0;mood()}
+function tick(now){const n=now||performance.now();acc+=now?steady((n-last)/1000):Math.min(.3,Math.max(0,(n-last)/1000));last=n;let k=0;while(acc>=DT&&k++<20){acc-=DT;try{const w=inFight()||!M?W:S;if(w)mark(w);one();oops=Math.max(0,oops-.02)}catch(e){recover(e)}}if(k>19)acc=0;try{mood()}catch(e){recover(e)}}
+// one bad moment is skipped. If it keeps happening, the effects and bodies start afresh and the round goes on
+let oops=0;function recover(e){if(oops<3)console.error(e);if(++oops<8)return;oops=0;W&&(W.ev=[]);clearFx();for(const w of[W,S])if(w)for(const p of w.players){for(const k of['x','y','vx','vy','aim'])if(!Number.isFinite(p[k]))p[k]=k==='x'?VW/2:k==='y'?200:0;if(!Number.isFinite(p.hp))p.hp=p.s.hp;p.v=soft(p)}if(W)W.bullets=W.bullets.filter(b=>Number.isFinite(b.x+b.y+b.vx+b.vy))}
 // tells the music what is happening
 let sandy=false;function mood(){if(!ac)return;if(!inFight()||!W){sandy=false;return Score.set('stage',0,false)}const al=W.players.filter(p=>p.alive),m=P(W,me),f=M.ph==='fight';if(f&&W.t>35.5&&!sandy){sandy=true;SFX.sand()}if(W.t<30)sandy=false;Score.set(String(M.mi),!f?(M.ph==='count'?0:1):W.t>35.5?3:al.length<3||m&&m.alive&&m.hp<m.s.hp*.35?2:1,!!m&&!m.alive);if(f)roomSound(M.mi,t)}
 // add ?fps to the address to see real speed on a device
 const STAT=Q.has('fps');let ping=0,rate=0,rn=0,rt=0;function stat(){rn++;const n=performance.now();if(n-rt>500){rate=Math.round(rn*1000/(n-rt));rn=0;rt=n}const d=cv.width/cv.clientWidth;g.setTransform(d,0,0,d,0,0);text(rate+' fps'+(role==='guest'?'  '+ping+' ms':'')+'  x'+cap+(lean?' lean':''),cv.clientWidth/2,20,12,'#e6d8c0')}
-let lf=0,camT=0;function frame(now){requestAnimationFrame(frame);if(STAT)queueMicrotask(stat);if(now&&lf)pace(now-lf);lf=now||lf;tick(now);hots.length=0;const fight=inFight()||!M;between(fight?W:S,acc/DT);try{paint(fight)}finally{putBack()}}
+let lf=0,camT=0;function frame(now){requestAnimationFrame(frame);if(STAT)queueMicrotask(stat);if(now&&lf)pace(now-lf);lf=now||lf;tick(now);hots.length=0;const fight=inFight()||!M;between(fight?W:S,acc/DT);try{paint(fight)}catch(e){recover(e);for(let i=0;i<12;i++)g.restore();g.globalAlpha=1;g.globalCompositeOperation='source-over'}finally{putBack()}}
 function paint(fight){let z=1,x=800,y=450;const base=Math.min(cv.width/UW,cv.height/UH),cw=cv.width/base,chh=cv.height/base;if(!fight&&!S)return;
  if(fight){if(!W)return;const al=W.players.filter(p=>p.alive);if(M&&al.length){const a=al.map(p=>p.x),b=al.map(p=>p.y),x1=Math.max(...a),x0=Math.min(...a),y1=Math.max(...b),y0=Math.min(...b);z=clamp(Math.min(cw/(x1-x0+(TOUCH?460:720)),chh/(y1-y0+(TOUCH?330:480))),TOUCH?1.04:Math.min(cw/VW,chh/VH),TOUCH?1.5:1.1);x=(x1+x0)/2;y=(y1+y0)/2;const m=al.find(p=>p.i===me);if(TOUCH&&m){const ex=cw/z*.3,ey=chh/z*.27;x=clamp(x,m.x-ex,m.x+ex);y=clamp(y,m.y-ey,m.y+ey)}}}
  else if(picking()){z=TOUCH?Math.min(2.15,cw/840):1.5;x=SX(me);y=TOUCH?532:540}else{y=TOUCH?525:500;z=TOUCH?Math.min(1.36,cw/1400):1.04}

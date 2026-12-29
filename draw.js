@@ -15,7 +15,7 @@ const lerp=(a,b,k)=>a+(b-a)*k,ease=k=>{k=clamp(k,0,1);return k*k*(3-2*k)},seg_=(
 const rad=(x,y,r,st)=>{const k=g.createRadialGradient(x,y,0,x,y,r);st.forEach(([o,s])=>k.addColorStop(o,s));return k};
 const disc=(x,y,r,c)=>{if(r<=0)return;g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,T);g.fill()};
 // round lights kept as pictures: halo falls off fast, lamp slowly
-const pic=(st)=>{const m={};return c=>m[c]||(m[c]=(()=>{const s=document.createElement('canvas');s.width=s.height=128;const q=s.getContext('2d'),k=q.createRadialGradient(64,64,0,64,64,64);for(const[o,a]of st)k.addColorStop(o,hex0(c,a));q.fillStyle=k;q.fillRect(0,0,128,128);return s})())};
+const pic=(st)=>{let m={},n=0;return c=>m[c]||(n++>240&&(m={},n=0),m[c]=(()=>{const s=document.createElement('canvas');s.width=s.height=128;const q=s.getContext('2d'),k=q.createRadialGradient(64,64,0,64,64,64);for(const[o,a]of st)k.addColorStop(o,hex0(c,a));q.fillStyle=k;q.fillRect(0,0,128,128);return s})())};
 const HALO=pic([[0,.55],[.3,.31],[.6,.11],[1,0]]),LAMP=pic([[0,1],[.45,.5],[1,0]]);
 // what the camera can see, so nothing outside it is drawn
 let vx0=-1e9,vx1=1e9,vy0=-1e9,vy1=1e9;const seen=(x,y,r)=>x+r>vx0&&x-r<vx1&&y+r>vy0&&y-r<vy1;

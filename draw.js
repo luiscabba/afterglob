@@ -56,7 +56,7 @@ function hold(W,p,dt){const v=p.v,s=p.sc,rest=p.calm&&v.look!=null,aim=rest?(p.i
  else v.gvy+=1700*dt;
  v.gx+=v.gvx*dt;v.gy+=v.gvy*dt;v.ga+=v.gva*dt;if(!p.alive){const o={x:v.gx,y:v.gy+8*s,vx:v.gvx,vy:v.gvy};if(push(o,W,.8)){if(Math.abs(v.gvy)>90)v.gva*=.5;v.gx=o.x;v.gy=o.y-8*s;v.gvx=o.vx;v.gvy=o.vy*2;v.gva*=.8}}
  const L_=gunAt(p,-3,9),F_=gunAt(p,17,4),fl=ca<0?-1:1,tc=p.alive?Math.cos(v.th):1,ts=p.alive?Math.sin(v.th):0,sh=(x,y)=>({x:v.cx+(x*tc-y*ts)*s,y:v.cy+(x*ts+y*tc)*s}),A=sh(fl*14,6),B_=sh(-fl*15,4);
- v.ar[0].step(dt,A,p.alive?L_:null);const Q=v.reach;v.rk=clamp(v.rk+(Q?dt*7:-dt*5),0,1);const e=Q||v.lq;if(Q)v.lq=[Q[0],Q[1]];const h=e&&v.rk>0?{x:lerp(F_.x,e[0],ease(v.rk)),y:lerp(F_.y,e[1],ease(v.rk))}:F_;v.ar[1].l=Math.max(80*s,Math.hypot(h.x-B_.x,h.y-B_.y)*1.05)/6;v.ar[1].step(dt,B_,p.alive?h:null);
+ v.ar[0].step(dt,A,p.alive?L_:null);if(v.pun>0){v.pun-=dt;const q=W.players.find(z=>z.i===v.pq);v.reach=v.pun>0&&q?[lerp(p.x,q.x,.8),lerp(p.y,q.y,.8)]:null}const Q=v.reach;v.rk=clamp(v.rk+(Q?dt*7:-dt*5),0,1);const e=Q||v.lq;if(Q)v.lq=[Q[0],Q[1]];const h=e&&v.rk>0?{x:lerp(F_.x,e[0],ease(v.rk)),y:lerp(F_.y,e[1],ease(v.rk))}:F_;v.ar[1].l=Math.max(80*s,Math.hypot(h.x-B_.x,h.y-B_.y)*1.05)/6;v.ar[1].step(dt,B_,p.alive?h:null);
  if(!p.alive)for(const r of v.ar)for(const o of r.p){o.vx=o.vy=0;push(o,W,1)}}
 const path=q=>{g.beginPath();for(let i=0;i<=N;i++){const a=q[i%N],b=q[(i+1)%N],x=(a.x+b.x)/2,y=(a.y+b.y)/2;i?g.quadraticCurveTo(a.x,a.y,x,y):g.moveTo(x,y)}};
 
@@ -105,6 +105,23 @@ function drawFire(){const tone=p=>{const k=1-p.l/p.m,H=p.H;return p.fl?H[2]:k<.1
 
 // flat square bits off a block
 let lastBreak=0;const chips=(r,x,n)=>{for(let i=0;i<n;i++){const s=rand(9,17);falls.push({x:clamp(x,r.x+6,r.x+r.w-6)+rand(-14,14),y:r.y+rand(4,Math.min(r.h,50)),w:s,h:s,vx:rand(-260,260),vy:rand(-460,-120),a:rand(T),va:rand(-9,9),l:1.1,m:1.1})}if(falls.length>40)falls.splice(0,falls.length-40)};
+// ---- hanging things. A rope frays, then snaps; the ledge swings on the other one, and drops when that goes too
+let ends=[],planks=[];const sway=(r,s,v)=>{r.swv=(r.swv||0)+s*v},twang=(r,i,y,v)=>{const w=r.wb||(r.wb=[{a:0},{a:0}]);w[i]={a:v,y,t:0}};
+// where the end of a ledge is, with its sway
+const endY=(r,i)=>r.y+(i?1:-1)*(r.w/2-26)*Math.sin((r.sw||0)*.02);
+function snap(W,r,i,y){letGo(W,r);r.rope[i]=0;const X=ropeX(r,i);let k=planks.find(q=>q.r===r);if(!k){planks.push(k={r,p:[0,1].map(j=>({x:ropeX(r,j),y:endY(r,j),ox:ropeX(r,j),oy:endY(r,j)})),top:[ropeX(r,0),ropeX(r,1)],len:[r.y+400,r.y+400],on:[r.rope[0]>0,r.rope[1]>0],w:r.w-52,t:0,l:0})}k.on[i]=false;
+ // the top half whips back up, the lower half stays on the ledge
+ const e=k.p[i],Y=clamp(y,-200,Math.max(-190,e.y-24)),up=new Rope(X,-400,X,Y,15,Y+400),dn=new Rope(e.x,e.y,X,Y,9,Math.max(20,e.y-Y));for(let j=1;j<15;j++){up.p[j].oy+=(j/14)**2*9;up.p[j].ox+=Math.sin(j*.9)*(j/14)*7}for(let j=1;j<9;j++)dn.p[j].ox+=rand(-3,3);ends.push({r:up,a:{x:X,y:-400},l:9},{r:dn,k,i,l:9})}
+function plankStep(W,k,dt){k.t+=dt;const G=k.t<DROP?1500:2500;for(const q of k.p){const vx=(q.x-q.ox)*.991,vy=(q.y-q.oy)*.991;q.ox=q.x;q.oy=q.y;q.x+=vx;q.y+=vy+G*dt*dt}
+ for(let n=0;n<6;n++){for(const i of[0,1])if(k.on[i]){const q=k.p[i],dx=q.x-k.top[i],dy=q.y+400,d=Math.hypot(dx,dy)||1;if(d>k.len[i]){q.x=k.top[i]+dx/d*k.len[i];q.y=-400+dy/d*k.len[i]}}const[a,b]=k.p,dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-k.w)/d*.5;a.x+=dx*f;a.y+=dy*f;b.x-=dx*f;b.y-=dy*f}
+ if(k.t>DROP&&!k.on[0]&&!k.on[1]){k.l+=dt;for(const q of k.p){const o={x:q.x,y:q.y+22,vx:0,vy:0};if(push(o,W,1)){const h=q.y;q.x=o.x;q.y=o.y-22;q.oy=q.y+(h-q.oy)*.25;q.ox=lerp(q.ox,q.x,.25)}}}}
+const strand=(x0,y0,x1,y1,w,y)=>{g.beginPath();g.moveTo(x0,y0);if(w&&w.a>.3){const m=clamp(w.y,y0+60,y1-10),o=Math.sin(w.t*46)*w.a;g.quadraticCurveTo(x0+o*.6,(y0+m)/2,lerp(x0,x1,.5)+o,m);g.quadraticCurveTo(x1+o*.6,(m+y1)/2,x1,y1)}else g.lineTo(x1,y1);g.stroke()};
+function hangs(rs){const c=mix(CP[0],INK,.6),c2=mix(edgeCol(),INK,.35);g.lineCap='round';g.lineJoin='round';
+ for(const r of rs){if(r.rail){g.fillStyle=c;for(const x of[r.x+16,r.x+r.w-32])g.fillRect(x,-400,16,r.oy+r.ay+440);g.fillStyle=mix(edgeCol(),INK,.6);for(const x of[r.x+16,r.x+r.w-32])for(let y=Math.max(-20,Math.floor(vy0/60)*60);y<Math.min(vy1,r.oy+r.ay+30);y+=60)g.fillRect(x+4,y,8,3);continue}
+  if(!r.rope||r.tipT!==undefined)continue;for(const i of[0,1]){if(r.rope[i]<=0)continue;const X=ropeX(r,i),Y=endY(r,i);g.strokeStyle=c;g.lineWidth=7;strand(X,-400,X,Y,r.wb&&r.wb[i],0);disc(X,Y-3,7,c);
+   if(r.rope[i]<105){const y=Math.min(r.fy?.[i]??Y-90,Y-30),o=r.wb?.[i]?.a>.3?Math.sin(r.wb[i].t*46)*r.wb[i].a:0,b=1-r.rope[i]/110;g.strokeStyle=c2;g.lineWidth=2.6;for(const s of[-1,1]){g.beginPath();g.moveTo(X+o+s*3,y-15);g.quadraticCurveTo(X+o+s*(7+10*b),y-6,X+o+s*(9+12*b),y+9);g.stroke()}g.strokeStyle=CP[1];g.lineWidth=3+2*b;g.beginPath();g.moveTo(X+o+4,y-9);g.lineTo(X+o+4,y+9);g.stroke()}}}
+ for(const e of ends){g.globalAlpha=Math.min(1,e.l*2);e.r.trace();g.strokeStyle=c;g.lineWidth=7;g.stroke()}g.globalAlpha=1;
+ for(const k of planks){for(const i of[0,1])if(k.on[i]){g.strokeStyle=c;g.lineWidth=7;strand(k.top[i],-400,k.p[i].x,k.p[i].y,null,0)}const r=k.r,[a,b]=k.p,z=clamp((3.2-k.l)*2.5,0,1);if(z<=0)continue;g.save();g.translate((a.x+b.x)/2,(a.y+b.y)/2);g.rotate(Math.atan2(b.y-a.y,b.x-a.x));g.scale(z,z);g.translate(-r.x-r.w/2,-r.y);r.G=null;block(r);g.restore();for(const i of[0,1])if(k.on[i])disc(k.p[i].x,k.p[i].y,7,c)}}
 // ---- what happens on screen when the rules say something happened
 function hitLook(p,x,y,e){const k=lookOf(p),l=k.el.slice();if(k.kd&&k.kd!=='burst'&&(!l.length||k.kd!=='heavy'))l.push(k.kd);for(const q of l.slice(0,2))blow(q,x,y,e)}
 const oomph=p=>{const s=p?.s;return s?clamp(s.dmg/46,.25,1.7)*(s.pel>2?.6:1)*(s.rate<.2?.6:1):1};
@@ -116,18 +133,23 @@ function fx(e){const[k,a,b,c,d,f]=e,p=typeof a==='number'&&P(W,a),v=p&&p.v;XW=W;
  case'b':if(v){v.sh=.32;lamp(p.x,p.y,240,col(a),.35,.5,.04);SFX.block()}break;
  case'r':spit(a,b,8,col(c),500,{g:0,l:.25});kick(.35);SFX.reflect();break;
  case'u':if(v){for(const q of v.pt)q.vy-=260;const r=W.rects.find(r=>r.t==='pad'&&Math.abs(r.x+r.w/2-b)<3);if(r){mk_.push({kind:'bounce',H:heatOf('#d8ff9a'),r,f:1,x:b,y:r.y,dx:r.w/2,dy:0,t:0,life:1.4,z:1.5})}SFX.spring()}break;
- case'l':if(v){for(const q of v.pt)q.vy*=.3;v.limp=Math.min(1,b/1000);v.om+=clamp(p.vx*.011,-4,4)+(v.th||.08)*b*.004;SFX.land(b)}break;
+ case'l':if(v){for(const q of v.pt)q.vy*=.3;v.limp=Math.min(1,b/1000);v.om+=clamp(p.vx*.011,-4,4)+(v.th||.08)*b*.004;const r=solids(W).find(r=>r.hung&&Math.abs(p.y+p.h/2-r.y)<14&&p.x>r.x-20&&p.x<r.x+r.w+20);if(r)sway(r,clamp((p.x-r.x-r.w/2)/(r.w/2),-1,1),b/420);SFX.land(b)}break;
  case'j':if(v)for(const q of v.pt)if(q.y>p.y)q.vy+=240;SFX.jump();break;
  case'k':{const o=P(W,c),L=lookOf(o);if(d){const q=L.main;if(q)blow(L.kd==='bounce'?'bounce':q,a,b,.14);else flare(a,b,rand(T),24,shotCol({o:c},o),6)}else if(L.boom||!L.main){flare(a,b,rand(T),30,shotCol({o:c},o),6);if(!L.boom){lamp(a,b,150,shotCol({o:c},o),.12,.45);spit(a,b,3,shotCol({o:c},o),240,{r:4,l:.4})}}else hitLook(o,a,b,.3*oomph(o));SFX.tick();break}
  case'z':if(v){spit(p.x,W.water,12,mix(CP[2],CP[1],.5),600,{a:-Math.PI/2,r:9});kick(.5);SFX.zap()}break;
  case'o':if(v){for(let i=0;i<14;i++){const n=i/14*T;fr_.push({x:p.x+Math.cos(n)*42*p.sc,y:p.y+Math.sin(n)*42*p.sc,vx:Math.cos(n)*260,vy:Math.sin(n)*260,r:7,l:.4,m:.4,H:HEAT.cold,dr:6,g:200})}SFX.reflect()}break;
- case'x':{const o=P(W,d),s=o?.s,z=c/1.95;if(s&&(s.boom||s.stick||s.mine)){const L=lookOf(o);blow('burst',a,b,1,z);for(const q of L.el.slice(0,1))blow(q,a,b,.7,z*.8)}else if(s&&(s.slam||s.jets))blow('heavy',a,b,1,z);else blow('burst',a,b,.8,z*.8,heatOf(col(d)));kick(.55);SFX.boom();break}
+ case'x':{const o=P(W,d),s=o?.s,z=c/1.95;if(s&&(s.boom||s.stick||s.mine)){const L=lookOf(o);blow('burst',a,b,1,z);for(const q of L.el.slice(0,1))blow(q,a,b,.7,z*.8)}else if(s&&s.slam)blow('heavy',a,b,1,z);else blow('burst',a,b,.8,z*.8,heatOf(col(d)));kick(.55);SFX.boom();break}
  case'f':blow('cold',a,b,1,c/2.6);SFX.arc();break;
  case'p':blow('seek',a,b,1,c/7);SFX.reflect();break;
  case'a':bolts.push({a:[a,b],b:[c,d],l:.22,m:.22,n:8,c:HEAT.seek[0]});SFX.arc();break;
  case't':{const o=P(W,f);bolts.push({a:[a,b],b:[c,d],l:.3,m:.3,n:9,c:o?mix(col(f),'#ffffff',.3):'#ffffff'});if(o?.v){const lv=o.v.lv;o.v=soft({...o,x:c,y:d});o.v.lv=lv}SFX.reflect();break}
- case'e':{const r=W.rects[a];if(r){r.dm=b;if(!r.hung)chips(r,c,2);r.swv=(r.swv||0)+(c<r.x+r.w/2?-1:1)*(2.2+2*(1-b))}break}
- case'c':{const r=W.rects[a];if(r){if(!r.dead)W.dv++;r.dead=true;solids(W);if(r.br){chips(r,r.x+r.w/2,3);falls.push({x:r.x+r.w/2,y:r.y+r.h/2,w:r.w*.72,h:Math.min(r.h,60)*.72,vx:b?(r.x+r.w/2-b)*7+rand(-60,60):rand(-40,40),vy:b?rand(-420,-160):0,a:0,va:rand(-5,5),l:1.8,m:1.8});if(falls.length>40)falls.shift();kick(.3)}else if(r.t==='crate')for(let i=0;i<5;i++)falls.push({x:r.x+20+i%3*25,y:r.y+22+(i/3|0)*40,w:rand(24,36),h:rand(24,36),vx:rand(-330,330),vy:rand(-520,-120),a:rand(T),va:rand(-7,7),l:1.5,m:1.5});else falls.push({x:r.x+r.w/2,y:r.y+r.h/2,w:r.w,h:r.h,vx:0,vy:0,a:r.sw||0,va:rand(.5,1.1)*(rand()<.5?-1:1),l:2.4,m:2.4,big:1});if(!r.br)kick(.4);if(t-lastBreak>.05){lastBreak=t;SFX.land(3000)}}break}
+ case'e':{const r=W.rects[a];if(r){r.dm=b;chips(r,c,2)}break}
+ case'y':{const r=W.rects[a];if(r&&r.rope){r.rope[b]=c;(r.fy=r.fy||[])[b]=d;sway(r,b?1:-1,2.4);twang(r,b,d,16);const X=ropeX(r,b);for(let i=0;i<4;i++)fr_.push({x:X,y:d,vx:rand(-170,170),vy:rand(-120,120),r:rand(2,4),l:.5,m:.5,H:heatOf(edgeCol()),dr:1.5,g:700,sk:1,fl:1});SFX.tick()}break}
+ case'n':{const r=W.rects[a];if(r){snap(W,r,b,c);SFX.reflect();kick(.35)}break}
+ case'm':{const q=P(W,b);if(v&&q){v.pun=.17;v.pq=b;v.rk=1;v.lq=[q.x,q.y];const X=lerp(p.x,q.x,.72),Y=lerp(p.y,q.y,.72);flare(X,Y,rand(T),44,DCOL.near[1],7);lamp(X,Y,230,DCOL.near[1],.16,.45);kick(.35);for(const z of v.pt)z.vx+=Math.sign(q.x-p.x)*170}break}
+ case'g':{const q=P(W,b);if(p&&q)bolts.push({a:[p.x,p.y],b:[q.x,q.y],l:.26,m:.26,n:8,c:DCOL.near[1],ln:1});break}
+ case'w':flare(a,b,rand(T),70,DCOL.near[1],9);ringFx(a,b,90,DCOL.near[1],.25);lamp(a,b,320,DCOL.near[1],.22,.6,.1);kick(.6);SFX.land(3000);break;
+ case'c':{const r=W.rects[a];if(r){if(!r.dead)W.dv++;r.dead=true;solids(W);if(r.br){chips(r,r.x+r.w/2,3);falls.push({x:r.x+r.w/2,y:r.y+r.h/2,w:r.w*.72,h:Math.min(r.h,60)*.72,vx:b?(r.x+r.w/2-b)*7+rand(-60,60):rand(-40,40),vy:b?rand(-420,-160):0,a:0,va:rand(-5,5),l:1.8,m:1.8});if(falls.length>40)falls.shift();kick(.3)}else if(r.t==='crate')for(let i=0;i<5;i++)falls.push({x:r.x+20+i%3*25,y:r.y+22+(i/3|0)*40,w:rand(24,36),h:rand(24,36),vx:rand(-330,330),vy:rand(-520,-120),a:rand(T),va:rand(-7,7),l:1.5,m:1.5});if(!r.br)kick(.4);if(t-lastBreak>.05){lastBreak=t;SFX.land(3000)}}break}
  case'v':if(p){p.v=soft(p);ringFx(p.x,p.y,130,col(a));SFX.pick()}break;
  case'q':if(a===meI)SFX.load();break;
  case'd':if(v){const c0=col(a);for(const q of v.pt){q.vx=p.vx*1.1+rand(-160,160);q.vy=p.vy*.6-520+rand(-160,160)}v.gvx=p.vx*.6-140;v.gvy=-760;v.gva=rand(9,15)*(rand()<.5?-1:1);spit(b,c,13,c0,620,{r:12,l:1.1});lamp(b,c,520,c0,.6,.9,.42);ringFx(b,c,170,c0);kick(1);SFX.die();if(d===meI&&a!==meI)SFX.down()}}}
@@ -167,9 +189,9 @@ function drawBody(W,p){if(!seen(p.v.cx,p.v.cy,240*p.sc))return;const v=p.v,q=v.p
  g.lineCap=g.lineJoin='round';if(!(v.rk>0)){v.ar[1].trace();g.strokeStyle=mix(c,INK,.38);g.lineWidth=4.4*s;g.stroke()}
  path(q);g.fillStyle=hex(mix(c,INK,.62),.92);g.fill();g.save();g.clip();const h=clamp(v.lv/p.s.hp,0,1),y0=cy+29*s-58*s*h,tl=v.lt*34*s;g.fillStyle=c;g.beginPath();g.moveTo(cx-70*s,y0+tl*1.6);g.quadraticCurveTo(cx,y0+Math.sin(v.t*5)*2*s,cx+70*s,y0-tl*1.6);g.lineTo(cx+70*s,cy+99*s);g.lineTo(cx-70*s,cy+99*s);g.fill();g.restore();
  path(q);g.strokeStyle=c;g.lineWidth=1.7*s;g.stroke();if(v.hit>0){g.fillStyle=hex(mix(c,'#ffffff',.6),.75);g.fill()}
- const m=marksOf(p,mix(c,INK,.6),c);if(p.alive&&!p.calm)pellets(p);if(v.rk>0){v.ar[1].trace();g.strokeStyle=ac;g.lineWidth=4.8*s;g.stroke();const e=v.ar[1].end;disc(e.x,e.y,5*s,c)}eyes(p,c,m);
+ const m=marksOf(p,mix(c,INK,.6),c);if(p.alive&&!p.calm)pellets(p);if(v.rk>0){v.ar[1].trace();g.strokeStyle=ac;g.lineWidth=4.8*s;g.stroke();const e=v.ar[1].end;disc(e.x,e.y,(p.s.punch?8.5:5)*s,p.s.punch?mix(c,'#ffffff',.25):c)}eyes(p,c,m);
  if(v.mouth>0){const o=v.mouth;g.fillStyle=mix(c,INK,.8);g.beginPath();g.ellipse(cx,cy+8*s-9*s*o,11*s*o,10*s*o,0,0,T);g.fill()}
- gunDraw(p);v.ar[0].trace();g.strokeStyle=ac;g.lineWidth=4.8*s;g.stroke();for(const k of[1,0])if(!k||!(v.rk>0)){const e=v.ar[k].end;disc(e.x,e.y,4.7*s,k?mix(c,INK,.24):c)}
+ gunDraw(p);v.ar[0].trace();g.strokeStyle=ac;g.lineWidth=4.8*s;g.stroke();for(const k of[1,0])if(!k||!(v.rk>0)){const e=v.ar[k].end;disc(e.x,e.y,(k&&p.s.punch?7.4:4.7)*s,k?mix(c,p.s.punch?'#ffffff':INK,.2):c)}
  if(p.calm||!p.alive)return;
  // a block is a ring of dots that closes in
  if(p.bt>0||v.sh>0){const k=clamp(v.sh/.32,0,1),R=(43+16*k)*s;for(let i=0;i<12;i++){const a=i/12*T+t*2;disc(cx+Math.cos(a)*R,cy+Math.sin(a)*R,(4.4+2*k)*s,mix(c,'#ffffff',.45))}}
@@ -219,23 +241,20 @@ function block(r){if(r.t==='hot'){for(let x=r.x+13,i=0;x<r.x+r.w;x+=26,i++)disc(
 // faint joints show which parts can break. A brick that has been hit cracks
 function seams(W){g.lineCap='butt';g.strokeStyle=mix(edgeCol(),INK,.62);g.lineWidth=3;g.beginPath();for(const r of W.rects)if(r.br&&live(r)&&seen(r.x,r.y,90)){const p=r.par;if(r.x>p.x+1){g.moveTo(r.x,r.y+7);g.lineTo(r.x,r.y+r.h)}if(r.x+r.w<p.x+p.w-1){g.moveTo(r.x+r.w,r.y+7);g.lineTo(r.x+r.w,r.y+r.h)}if(!(r.h<=60&&p.h<=60)){g.moveTo(r.x,r.y+r.h);g.lineTo(r.x+r.w,r.y+r.h)}}g.stroke();
  g.strokeStyle=edgeCol();g.lineWidth=2.6;g.lineJoin='round';g.beginPath();for(const r of W.rects)if(r.br&&live(r)&&r.dm<.98&&seen(r.x,r.y,90)){const X=r.x+r.w/2,Y=r.y;g.moveTo(X-4,Y+5);g.lineTo(X+5,Y+18);g.lineTo(X-6,Y+30);g.lineTo(X+3,Y+44);if(r.dm<.5){g.moveTo(X+5,Y+18);g.lineTo(X+20,Y+25);g.moveTo(X-6,Y+30);g.lineTo(X-20,Y+38)}}g.stroke()}
-// ledges on ropes swing when shot, lose a rope at half health, then fall
-const cable=(x,y)=>g.fillRect(x-3.5,-400,7,y+400);
-function hangs(rs){g.fillStyle=mix(CP[0],INK,.6);for(const r of rs)if(r.t==='move'||r.hung){cable(r.x+26,r.y);if(!(r.dm<.5))cable(r.x+r.w-26,r.y)}}
 function drawFalls(){for(const f of falls){const k=f.big?1:Math.min(1,f.l*3);g.save();g.translate(f.x,f.y);g.rotate(f.a);g.scale(k,k);g.fillStyle=mix(INK,CP[1],f.big?.25:.32);g.fillRect(-f.w/2,-f.h/2,f.w,f.h);g.fillStyle=edgeCol();if(f.big)g.fillRect(-f.w/2,-f.h/2,f.w,5);else{g.globalAlpha=.5;g.fillRect(-f.w/2,-f.h/2,f.w,3)}g.restore()}}
 
 const STAGE=12,STX=-400,STY=-520;
 function drawWorld(W,xf,o={}){XW=W;const show=o.show||(()=>1),st=o.noEdge,vw=cv.width/Z,vh=cv.height/Z;vx0=cam.x-vw/2-40;vx1=cam.x+vw/2+40;vy0=cam.y-vh/2-40;vy1=cam.y+vh/2+40;const see=r=>r.x<cam.x+vw/2+80&&r.x+r.w>cam.x-vw/2-80&&r.y<cam.y+vh/2+80&&r.y+r.h>cam.y-vh/2-80;
  st?backdrop(STAGE,false,STX,STY):backdrop(W.mi,true);
- const all=solids(W),rs=(st?all:all.concat(SIDES)).filter(see),up=W.players.filter(p=>p.alive&&show(p));
+ const all=solids(W).filter(r=>r.tipT===undefined),rs=(st?all:all.concat(SIDES)).filter(see),up=W.players.filter(p=>p.alive&&show(p));
  if(!st)shadows(all.filter(r=>r.t!=='hot'));hangs(rs);drawFalls();
- for(const r of rs)if(r.hung&&(r.sw||r.dm<.5)){g.save();const X=r.x+(r.dm<.5?26:r.w/2);g.translate(X,r.y);g.rotate((r.sw||0)*.02+(r.dm<.5?.03:0));g.translate(-X,-r.y);block(r);g.restore()}else block(r);
+ for(const r of rs)if(r.hung&&r.sw){g.save();g.translate(r.x+r.w/2,r.y);g.rotate(r.sw*.02);g.translate(-r.x-r.w/2,-r.y);block(r);g.restore()}else block(r);
  seams(W);wash(rs);g.save();g.globalCompositeOperation='lighter';const on=[];for(const p of up)on.push([p.v.cx,p.v.cy,250*Math.min(1.4,p.sc/1.35),col(p.i),.34]);for(let i=0;i<W.bullets.length&&i<(lean?0:10);i++){const b=W.bullets[i];on.push([b.x,b.y,140,shotCol(b,P(W,b.o)),.3])}for(const l of li){let n=1;for(const o of li)if(o!==l&&Math.hypot(o.x-l.x,o.y-l.y)<220)n+=o.k*.8;on.push([l.x,l.y,l.R*.8,l.c,.7*l.k*l.a/n])}for(const r of rs)if(r.t!=='hot')for(const l of on)lit(r,...l);g.globalAlpha=1;g.restore();drawMarks();
  for(const z of W.zones)left(z);
  for(const p of W.players)if(show(p))drawBody(W,p);
  if(W.ghost)for(const b of W.ghost)slug(b);for(const b of W.bullets)slug(b);drawFire();drawFlares();
  for(const r of rings){const k=1-r.l/r.m,e=r.inw?1-k:1-(1-k)**3;g.strokeStyle=hex(r.c,.8*(1-k));g.lineWidth=1+9*(1-k);g.beginPath();g.arc(r.x,r.y,Math.max(1,r.R*e),0,T);g.stroke()}
- for(const b of bolts){const k=b.l/b.m;for(let i=0;i<=b.n;i++){const u=i/b.n,s=Math.sin(u*Math.PI);disc(lerp(b.a[0],b.b[0],u)+Math.sin(i*4+t*30)*9*s,lerp(b.a[1],b.b[1],u)+Math.cos(i*5+t*30)*9*s,(4+5*s)*k,b.c)}}
+ for(const b of bolts){const k=b.l/b.m;for(let i=0;i<=b.n;i++){const u=i/b.n,s=Math.sin(u*Math.PI);if(b.ln){const e=1-k;disc(lerp(b.a[0],b.b[0],lerp(u,.5,e)),lerp(b.a[1],b.b[1],lerp(u,.5,e)),6.5*k,b.c);continue}disc(lerp(b.a[0],b.b[0],u)+Math.sin(i*4+t*30)*9*s,lerp(b.a[1],b.b[1],u)+Math.cos(i*5+t*30)*9*s,(4+5*s)*k,b.c)}}
  if(!st){const y=W.water,rise=W.t>35.5&&W.t!==undefined,wv=x=>y+Math.sin(x*.014+t*.7)*4+Math.sin(x*.05)*1.5,L_=cam.x-vw/2-40,R_=cam.x+vw/2+40;if(y<cam.y+vh/2+60){g.beginPath();g.moveTo(L_,3200);for(let x=L_;x<=R_;x+=30)g.lineTo(x,wv(x));g.lineTo(R_,3200);g.fillStyle=mix(CP[1],INK,.6);g.fill();g.strokeStyle=rise?mix(CP[2],'#ffffff',.25+.25*Math.sin(t*7)):CP[2];g.lineWidth=rise?6:4;g.beginPath();for(let x=L_;x<=R_;x+=30)g.lineTo(x,wv(x));g.stroke()}}
  finish()}
 const SIDES=[{x:-3000,y:-1200,w:3018,h:4400,e:1},{x:VW-18,y:-1200,w:3018,h:4400,e:1}];
@@ -249,12 +268,15 @@ function fxStep(W,dt){XW=W;for(const l of li){l.l-=dt;l.k=Math.max(0,l.l/l.m)**1
  for(const p of fr_){p.l-=dt;if(p.st){if(p.st>2)p.y+=22*dt;continue}const d=Math.exp(-p.dr*dt);p.vx*=d;p.vy=p.vy*d+(p.g||0)*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;const f=out(p,p.sk?1:p.r*(p.bn?.7:.3));if(!f)continue;const[nx,ny]=NRM[f],u=p.vx*nx+p.vy*ny;if(p.stick){p.st=f;continue}if(u<0){const b=p.bn||(p.sk?.35:0);p.vx-=(1+b)*u*nx;p.vy-=(1+b)*u*ny}}{let n=0;for(let i=0;i<fr_.length;i++)if(fr_[i].l>0)fr_[n++]=fr_[i];fr_.length=n}
  const dot=(x,y,vx,vy,r,H,gv,l)=>fr_.push({x,y,vx,vy,r,l,m:l,H,dr:1,g:gv});
  for(const m of mk_){m.t+=dt;if(m.kind==='ember'&&m.f===1&&m.t<2&&rand()<dt*13){const x=m.x+rand(-26,26)*m.z*(1-m.t*.25);if(x>m.r.x&&x<m.r.x+m.r.w)dot(x,m.y-3,0,-40,rand(3,7)*m.z,HEAT.ember,-190,rand(.35,.65))}}mk_=mk_.filter(m=>m.t<m.life&&live(m.r));
- if(!calm){for(const p of W.players)if(p.alive&&!p.calm&&p.v){const q=p.v.pt[rand(N)|0];if(p.burnT>0&&rand()<dt*16)dot(q.x,q.y,p.vx*.3,-40,rand(4,8)*p.sc*.8,HEAT.ember,-260,.5);if(p.toxT>0&&rand()<dt*9)dot(q.x,q.y,p.vx*.3,10,rand(4,8)*p.sc*.8,HEAT.tox,700,.7)}
+ if(!calm){for(const p of W.players)if(p.alive&&!p.calm&&p.v){const q=p.v.pt[rand(N)|0];if(p.burnT>0&&rand()<dt*16)dot(q.x,q.y,p.vx*.3,-40,rand(4,8)*p.sc*.8,HEAT.ember,-260,.5);if(p.frT>0&&Math.hypot(p.vx,p.vy)>150&&rand()<dt*22)dot(q.x,q.y,-p.vx*.1,-p.vy*.1,rand(4,7)*p.sc*.8,heatOf(DCOL.near[1]),0,.35);if(p.toxT>0&&rand()<dt*9)dot(q.x,q.y,p.vx*.3,10,rand(4,8)*p.sc*.8,HEAT.tox,700,.7)}
   let n=0;for(const b of W.bullets){if(b.pvx!==undefined&&(b.pvx*b.vx<0&&Math.abs(b.vx)>60||b.pvy<-60&&b.vy>90||b.pvy>90&&b.vy<-60)){b.sq=.12}b.pvx=b.vx;b.pvy=b.vy;if(b.sq>0)b.sq-=dt;if(b.r<5.6||n++>14)continue;for(const e of lookOf(P(W,b.o)).el)if(rand()<dt*20)dot(b.x,b.y,b.vx*.08,e==='ember'?-20:0,rand(3,6),HEAT[e],e==='ember'?-160:e==='tox'?700:40,.5)}}
  for(const r of W.rects)if(r.hung&&(r.sw||r.swv)){r.swv+=(-r.sw*90-r.swv*2.6)*dt||0;r.sw=(r.sw||0)+r.swv*dt;if(Math.abs(r.sw)+Math.abs(r.swv)<.02)r.sw=r.swv=0}
+ for(const r of W.rects)if(r.wb)for(const w of r.wb){w.t=(w.t||0)+dt;w.a*=Math.exp(-5*dt)}
+ for(const k of planks)for(let j=0;j<2;j++)plankStep(W,k,dt/2);planks=planks.filter(k=>k.l<3.2);
+ for(const e of ends){e.l-=dt*(e.k?e.k.on[0]||e.k.on[1]?0:3:e.l>5?1:0);const a=e.a||e.k.p[e.i];for(let j=0;j<2;j++)e.r.step(dt/2,a,null,1700,.99)}ends=ends.filter(e=>e.l>0&&!(e.k&&!planks.includes(e.k)));
  for(const f of falls){f.l-=dt;f.vy+=2600*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.a+=f.va*dt;if(!f.big){const q={x:f.x,y:f.y+f.h*.45,vx:f.vx,vy:f.vy};if(push(q,W,.7)){f.x=q.x;f.y=q.y-f.h*.45;f.vx=q.vx;f.vy=q.vy*2.2;f.va*=.6}}}falls=falls.filter(f=>f.l>0&&f.y<2400);trim();
  for(const a of[rings,bolts,flares])for(const r of a)r.l-=dt;rings=rings.filter(r=>r.l>0);bolts=bolts.filter(r=>r.l>0);flares=flares.filter(r=>r.l>0);tr=Math.max(0,tr-dt*2.4);kx*=Math.exp(-15*dt);ky*=Math.exp(-15*dt)}
-function clearFx(){fr_=[];li=[];mk_=[];rings=[];bolts=[];flares=[];falls=[];kx=ky=0}
+function clearFx(){fr_=[];li=[];mk_=[];rings=[];bolts=[];flares=[];falls=[];ends=[];planks=[];kx=ky=0}
 
 // ---- a power hanging as a drop of gel. ax, ay: where it hangs from; without them it floats as a ball. w: how awake it is
 function dropDraw(p,x,y,R,w,n,ax,ay,look,c0){const[k,l]=dotCol(p),r=R*(1+.1*w),dim=.3*(1-w),K=mix(k,INK,.25+dim*.6),Lt=mix(l,k,.18+dim),top=ay===undefined?y-r:ay;halo(k,x,y,r*2.7,.35+.5*w);

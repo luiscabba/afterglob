@@ -4,7 +4,7 @@
 const BASE=()=>({hp:100,dmg:46,bspd:850,bgrav:570,ammo:3,reload:1.7,rate:.48,pel:1,spread:.02,bounce:0,brad:9,steal:0,speed:345,jump:1005,jumps:1,grav:1,size:1.35,bcd:4,knock:1,armor:1,guard:.3,
  homing:0,boom:0,burn:0,chill:0,grow:0,bgain:0,pierce:0,split:0,arc:0,blast:0,frost:0,dash:0,ring:0,blink:0,brel:0,regen:0,rage:0,revive:0,aura:0,last:0,
  thorn:0,cling:0,slam:0,orb:0,thru:0,rain:0,back:0,jam:0,first:0,finale:0,crit:0,streak:0,stick:0,pool:0,pud:0,pull:0,echo:0,mirror:0,wind:0,bloom:0,
- glide:0,mom:0,perch:0,high:0,trail:0,snake:0,behind:0,stut:0,mine:0,sentry:0,tox:0,mark:0,well:0,swap:0,breaker:0,close:0,sbounce:0,exec:0,hoard:0,price:0,bub:0,pay:0,repel:0,anchor:0,snow:0,over:0,jets:0});
+ glide:0,mom:0,perch:0,high:0,trail:0,snake:0,behind:0,stut:0,mine:0,sentry:0,tox:0,mark:0,well:0,swap:0,breaker:0,close:0,sbounce:0,exec:0,hoard:0,price:0,bub:0,pay:0,repel:0,anchor:0,snow:0,over:0,punch:0,short:0,reel:0,tough:0,ram:0,frenzy:0,fist:1});
 const POWERS=[
 ['thick','Thick',0,'+40% health',s=>{s.hp*=1.4},'belt','M10 14h28v22H10zM17 21h14v8H17z'],
 ['tiny','Tiny',0,'Smaller and faster, a little weaker',s=>{s.size*=.76;s.speed*=1.12;s.hp*=.92},'','M18 20h12v12H18zM7 7l7 7M41 7l-7 7M7 41l7-7M41 41l-7-7'],
@@ -15,7 +15,7 @@ const POWERS=[
 ['fang','Fang',0,'Heal from 30% of the damage you deal',s=>{s.steal+=.3;s.hp*=1.1},'fang','M10 12h28M14 12l5 20 5-20M24 12l5 20 5-20'],
 ['fury','Fury',1,'Under 40% health you move and shoot 50% faster',s=>{s.rage++},'brow','M8 14l12 7M40 14l-12 7M14 36q10-9 20 0'],
 ['encore','Encore',2,'Come back once more, less health',s=>{s.revive++;s.hp*=.8},'','M12 24a12 12 0 1 0 5-10M18 6l-2 9 9 2'],
-['prickle','Prickle',1,'Touching you hurts, +20% health',s=>{s.thorn++;s.hp*=1.2},'thorn','M24 12l3 8 8-3-3 7 8 4-8 3 2 8-8-4-2 8-3-8-8 3 3-8-8-3 8-4-3-7 8 3z'],
+['prickle','Prickle',1,'Touching you hurts, +20% health',s=>{s.thorn++;s.hp*=1.22;s.speed*=1.06},'thorn','M24 12l3 8 8-3-3 7 8 4-8 3 2 8-8-4-2 8-3-8-8 3 3-8-8-3 8-4-3-7 8 3z'],
 ['cling','Cling',0,'Stick to walls, +20% health',s=>{s.cling++;s.hp*=1.2;s.jump*=1.04},'stud','M38 6v36M10 24a8 8 0 0 1 16 0 8 8 0 0 1-16 0M26 18h12M26 30h12'],
 ['flop','Belly Flop',1,'Landing sends out a shockwave',s=>{s.slam++;s.hp*=1.1},'spring','M24 6v18M16 17l8 8 8-8M6 38h36M10 30l-4 4M38 30l4 4'],
 ['crust','Crust',1,'Take 15% less damage',s=>{s.armor*=.85},'belt','M24 6l15 6v12c0 9-7 15-15 18C16 39 9 33 9 24V12z'],
@@ -85,7 +85,7 @@ const POWERS=[
 ['well','Heavy Air',2,'Where a shot lands, rivals are dragged in',s=>{s.well++;s.dmg*=1.12},'core','M24 20a4 4 0 1 0 .1 0M8 8l9 9M17 9v8H9M40 8l-9 9M31 9v8h8M8 40l9-9M9 31h8v8M40 40l-9-9M39 31h-8v8'],
 ['swap','Trade Places',2,'A hit swaps you with your rival',s=>{s.swap++;s.dmg*=1.25;s.hp*=1.1},'','M10 16h26M29 9l7 7-7 7M38 32H12M19 25l-7 7 7 7'],
 ['breaker','Icebreaker',1,'+60% damage to slowed rivals. Hits slow a little',s=>{s.breaker++;s.chill+=.4},'ice','M24 4l12 14-12 26-12-26zM12 18h24M24 4v40M30 26l8 4M18 26l-8 4'],
-['close','Point Blank',0,'Up to +70% damage up close, a little faster',s=>{s.close++;s.hp*=1.15;s.speed*=1.08},'brow','M6 14v20M12 14v20M18 24h8M30 12l3 7 7-3-3 8 7 3-7 3 2 7-7-4'],
+['close','Point Blank',0,'Up to +85% damage up close, a little faster',s=>{s.close++;s.hp*=1.15;s.speed*=1.08},'brow','M6 14v20M12 14v20M18 24h8M30 12l3 7 7-3-3 8 7 3-7 3 2 7-7-4'],
 ['sbounce','Trick Shot',1,'After a bounce, shots turn to a rival',s=>{s.sbounce++;s.bounce+=1;s.dmg*=1.05},'stud','M6 10l14 28L34 14M27 15l8-2 1 8M38 32a4 4 0 1 0 .1 0'],
 ['exec','Finisher',1,'Rivals low on health go down at once',s=>{s.exec++;s.dmg*=1.05},'crack','M10 38L34 14M28 8l12 12M34 14l6-6M8 32l8 8'],
 ['hoard','Full Pockets',0,'+7% damage for every shot you have left',s=>{s.hoard++;s.ammo+=1},'','M10 18h28v22H10zM16 18c0-12 16-12 16 0M18 26v8M24 26v8M30 26v8'],
@@ -98,7 +98,13 @@ const POWERS=[
 ['over','Overclock',1,'Fire rate climbs while you keep shooting',s=>{s.over++;s.ammo+=2},'core','M8 34a17 17 0 1 1 32 0M24 32l9-13M12 22l3 2M24 13v4'],
 ['quick','Quick Hands',0,'+20% fire rate, reload 25% faster',s=>{s.rate/=1.2;s.reload*=.75},'','M10 38V22a4 4 0 0 1 8 0v-8a4 4 0 0 1 8 0v8a4 4 0 0 1 8 0v8c0 8-6 12-12 12-8 0-12-4-12-4M36 8h8M34 14h6'],
 ['allr','All-Rounder',1,'+15% health, damage, speed and fire rate',s=>{s.hp*=1.15;s.dmg*=1.15;s.speed*=1.15;s.rate/=1.15},'belt','M24 6l4 13 14-1-11 8 5 13-12-8-12 8 5-13-11-8 14 1z'],
-['jets','Jump Jets',1,'Air jumps blast whoever is under you',s=>{s.jets++;s.jumps++;s.hp*=1.1},'spring','M16 8h16v14H16zM18 22l-4 8M30 22l4 8M18 34v8M24 30v12M30 34v8'],
+// close quarters: get in, stay in, hit hard
+['punch','Haymaker',1,'Your free hand punches anyone in reach',s=>{s.punch++;s.hp*=1.2;s.speed*=1.1},'','M0 0'],
+['buck','Buckshot',1,'+4 pellets. Brutal up close, gone at range',s=>{s.pel+=4;s.dmg*=.45;s.spread+=.04;s.short=1;s.hp*=1.15;s.speed*=1.08},'','M0 0'],
+['reel','Reel In',1,'Hits yank you and your rival together',s=>{s.reel++;s.hp*=1.18;s.dmg*=1.12},'feel','M0 0'],
+['tough','Clinch',0,'Rivals near you deal 30% less damage',s=>{s.tough++;s.hp*=1.18},'belt','M0 0'],
+['ram','Battering Ram',1,'Crash into rivals at speed to hurt them',s=>{s.ram++;s.speed*=1.2;s.hp*=1.18},'brow','M0 0'],
+['frenzy','Frenzy',0,'Hits up close make you faster for 2 seconds',s=>{s.frenzy++;s.hp*=1.15;s.dmg*=1.08},'fang','M0 0'],
 ['grab','Grab Bag',1,'Two random common powers',s=>{},'','M12 18h24l4 24H8zM17 18c0-14 14-14 14 0M20 28h.1M28 34h.1'],
 ['copy','Copycat',2,'Copy a random power from the leader',s=>{},'','M8 8h22v22H8zM18 34v6h22V18h-6'],
 ].map(([id,name,r,txt,f,mark,ic])=>({id,name,r,txt,f,mark,ic}));
@@ -124,9 +130,15 @@ const FUSE=[
 ['comeback','skewer','Boomerang','Shots pass through 2 more rivals',s=>{s.thru+=2;s.dmg*=1.1}],
 ['lucky','streak','Hot Hand','Luck and streaks both climb',s=>{s.crit+=.15;s.streak++}],
 ['mine','burst','Minefield','More mines, bigger blasts',s=>{s.mine++;s.boom++}],
-['flop','jets','Meteor','Your landings shake the room',s=>{s.slam+=2}],
+['flop','heavy','Meteor','Your landings shake the room',s=>{s.slam+=2}],
 ['encore','grudge','Unfinished','Return with more, leave with a bang',s=>{s.last+=2;s.hp*=1.2}],
 ['rapid','over','Engine','+20% fire rate, +5 ammo',s=>{s.rate/=1.2;s.ammo+=5}],
+['punch','prickle','Knuckles','Punches land twice as often',s=>{s.fist*=.5}],
+['buck','close','Sawn-Off','+2 pellets, reload 25% faster',s=>{s.pel+=2;s.reload*=.75}],
+['reel','punch','Hook','Reeling someone in lands a free punch',s=>{s.hook=1}],
+['ram','lunge','Wrecking Ball','Crashes hit twice as hard and break bricks',s=>{s.ram++;s.wreck=1}],
+['tough','fang','Brawler','Take even less up close, heal more',s=>{s.tough++;s.steal+=.15}],
+['frenzy','slick','Runaway','Close hits also give back a shot',s=>{s.frenzy++;s.again=1}],
 ['repel','bub','Aura','Shots bend further, the bubble returns sooner',s=>{s.repel++;s.bub++}],
 ['perch','ambush','Sharpshooter','Flat, fast first shots',s=>{s.bspd*=1.25;s.bgrav*=.5;s.first++}],
 ].map(([a,b,name,txt,f])=>({a,b,name,txt,f}));

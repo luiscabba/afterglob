@@ -3,7 +3,7 @@
 // k deep colour, l lit colour, hi its brightest. Drawn inside a circle about 24 across the radius.
 const DCOL={
  cold:['#1f5cff','#86f4ff'],heavy:['#6a2ee0','#f0a6ff'],bounce:['#e0246e','#ffb08a'],ember:['#e8321c','#ffc24a'],seek:['#08907c','#b8ff8c'],tox:['#6f8f00','#efff6a'],burst:['#e8680c','#ffe98a'],
- body:['#8d5a34','#ffe3b0'],move:['#0a7f9c','#9dfbe9'],block:['#3346d6','#bccaff'],shot:['#a63a86','#ffc4ec'],risk:['#a3122f','#ff8a86']};
+ body:['#8d5a34','#ffe3b0'],move:['#0a7f9c','#9dfbe9'],block:['#3346d6','#bccaff'],shot:['#a63a86','#ffc4ec'],risk:['#a3122f','#ff8a86'],near:['#3d4f63','#f2f6ff']};
 const TAU=Math.PI*2,sn=Math.sin,cs=Math.cos,fr=x=>x-Math.floor(x),ez=k=>{k=clamp(k,0,1);return k*k*(3-2*k)};
 let dg=null; // the canvas dots go to
 const d_=(x,y,r,c)=>{if(r<=.05)return;dg.fillStyle=c;dg.beginPath();dg.arc(x,y,r,0,TAU);dg.fill()};
@@ -33,7 +33,7 @@ const DOTS={
  late:['body',(k,l,h,t)=>{const p=.75+.25*sn(t*1.4);for(let i=0;i<5;i++){const a=-1.57+(i-2)*.62;d_(cs(a)*17*p,8+sn(a)*22*p,6.4*p,l)}d_(0,9,6,h);d_(0,19,3,mix(k,l,.6))}],
  allr:['body',(k,l,h,t)=>{ring_(5,14.5,6.8,l,-1.57+t*.3);d_(0,0,5,h)}],
  thorn_:0,
- prickle:['risk',(k,l,h,t,w)=>{d_(0,0,11,l);const p=17+sn(t*4)*(1+w);ring_(10,p,2.8,h)}],
+ prickle:['near',(k,l,h,t,w)=>{d_(0,0,11,l);const p=17+sn(t*4)*(1+w);ring_(10,p,2.8,h)}],
  fang:['risk',(k,l,h,t)=>{const o=1.5*Math.abs(sn(t*3));for(const s of[-1,1]){d_(s*9,-11-o,7,l);d_(s*9,-1,5,l);d_(s*9,7+o,3.2,l);d_(s*9,13+o,1.8,h)}}],
  fury:['risk',(k,l,h,t)=>{for(const s of[-1,1])lineD(3,s*18,-14,s*6,-6,3.6,h);const j=sn(t*24)*.9;d_(j,9,11,l)}],
  grudge:['risk',(k,l,h,t)=>{const u=fr(t*.55),e=u<.7?0:ez((u-.7)/.3);d_(0,0,(9+sn(t*16)*1.2*u)*(1-e),h);ring_(8,6+e*16,4.4*(1-e*.4)*(u<.7?.7:1),l)}],
@@ -46,8 +46,7 @@ const DOTS={
  spring:['move',(k,l,h,t)=>{const u=Math.abs(sn(t*2.6));lineD(4,0,18,0,-4-u*9,4.4,l,(q)=>1-q*.35);d_(0,-12-u*9,6,h)}],
  airy:['move',(k,l,h,t)=>{const y=sn(t*1.1)*5;d_(sn(t*.8)*5,y-4,9,h);lineD(3,-12,17,12,17,2.4,l,(q)=>.7+y*.05)}],
  glide:['move',(k,l,h,t)=>{const y=sn(t*1.2)*3;for(let i=-3;i<=3;i++)d_(i*6.6,y-7+Math.abs(i)**1.7*1.9,4.2,l);d_(0,y+8,5.6,h)}],
- flop:['heavy',(k,l,h,t)=>{const u=fr(t*.8),f=u<.45?(u/.45)**2:1,s=u<.45?0:ez((u-.45)/.45);d_(0,-14+f*20,9,h);for(const q of[-1,1])for(let i=0;i<3;i++)d_(q*(7+s*(8+i*6)),17-(s*(1-s))*14,4.4*(1-i*.2)*(1-s*.6),l)}],
- jets:['burst',(k,l,h,t,w)=>{d_(0,-10+sn(t*3),9,h);for(let i=0;i<5;i++){const u=fr(t*1.5+i/5);d_(sn(i*4)*6*u,2+u*21,6.4*(1-u)+.5,l)}}],
+ flop:['near',(k,l,h,t)=>{const u=fr(t*.8),f=u<.45?(u/.45)**2:1,s=u<.45?0:ez((u-.45)/.45);d_(0,-14+f*20,9,h);for(const q of[-1,1])for(let i=0;i<3;i++)d_(q*(7+s*(8+i*6)),17-(s*(1-s))*14,4.4*(1-i*.2)*(1-s*.6),l)}],
  mom:['move',(k,l,h,t,w)=>{const u=ez(fr(t*.6));for(let i=0;i<5;i++)d_(11-i*8*u,0,9-i*1.7,i?mix(l,k,i*.14):h)}],
  trail:['tox',(k,l,h,t)=>{const x=sn(t*.9)*7;lineD(6,-20,16,20,16,4.2,l,(q,i)=>.8+.2*sn(t*2+i));d_(x,3,9,h)}],
  perch:['shot',(k,l,h,t)=>{lineD(5,-17,17,17,17,3.4,mix(k,l,.7));d_(0,3,9,l);d_(0,-15,3,h)}],
@@ -86,7 +85,7 @@ const DOTS={
  snake:['shot',(k,l,h,t)=>{for(let i=6;i>=0;i--){const x=18-i*6.2;d_(x,sn(t*4-i*.95)*9,5.6-i*.5,i?l:h)}}],
  behind:['shot',(k,l,h,t)=>{const u=fr(t*.8);d_(0,0,7.6,h);for(const s of[-1,1])d_(s*(8+u*15),0,4.8*wrapIn(u),l)}],
  stut:['shot',(k,l,h,t)=>{const x=sn(t*2.4)*1.5;d_(9+x,0,9,h);d_(-11+x*.6,0,5.6,l)}],
- close:['shot',(k,l,h,t)=>{d_(-15,0,7,l);for(let i=0;i<9;i++){const a=(i%3-1)*.62,R=9+(i/3|0)*10;d_(-13+cs(a)*R,sn(a)*R,5.2-(i/3|0)*1.7,i<3?h:l)}}],
+ close:['near',(k,l,h,t)=>{d_(-15,0,7,l);for(let i=0;i<9;i++){const a=(i%3-1)*.62,R=9+(i/3|0)*10;d_(-13+cs(a)*R,sn(a)*R,5.2-(i/3|0)*1.7,i<3?h:l)}}],
  exec:['risk',(k,l,h,t)=>{const u=ez(fr(t*.6)*2);d_(0,12,8*(1-u*.6),l);d_(0,-17+u*17,5.4,h);lineD(2,-15,18,15,18,2.4,mix(k,l,.6))}],
  hoard:['shot',(k,l,h,t)=>{for(let j=0;j<3;j++)for(let i=0;i<=2-j;i++)d_((i-(2-j)/2)*12,14-j*11,6,j===2?h:l)}],
  mark:['risk',(k,l,h,t,w)=>{d_(0,0,5,h);ring_(4,17,4.4,l,t*.7);ring_(8,11,1.5,mix(k,l,.7),-t*.4)}],
@@ -95,6 +94,13 @@ const DOTS={
  snow:['cold',(k,l,h,t)=>{const u=fr(t*.35);d_(-14+u*24,10-u*4,(4+u*11)*Math.min(1,(1-u)*8),h);lineD(5,-20,19,20,15,1.9,l)}],
  breaker:['cold',(k,l,h,t)=>{const o=ez(fr(t*.55)*1.8)*4;for(const s of[-1,1]){d_(s*(5+o),-8,6.6,l);d_(s*(5+o),5,6.6,l);d_(s*(4+o),15,3.6,l)}d_(0,-19+o*2,4,h)}],
  pay:['risk',(k,l,h,t)=>{const u=fr(t*.7)*2;d_(-13,0,9,l);d_(u<1?20-u*24:-4+(u-1)*24,0,4.6*Math.min(1,u*5,(2-u)*5),h)}],
+ // close quarters: bone white on slate
+ punch:['near',(k,l,h,t,w)=>{const u=ez(fr(t*mv(w,.8))*3)*(1-ez(fr(t*mv(w,.8))*3-1.4)),x=-9+u*20;lineD(4,-20,4,x-8,1,3.6,mix(k,l,.55));d_(x,0,10.5,h);for(let i=-1;i<2;i++)d_(x+8.5,i*6,3.6,l)}],
+ buck:['near',(k,l,h,t,w)=>{const u=ez(fr(t*mv(w,.8))*2);d_(-17,0,6,h);for(let i=-2;i<=2;i++)for(let j=0;j<2;j++)d_(-13+cs(i*.36)*(12+j*11)*(.35+.65*u),sn(i*.36)*(12+j*11)*(.35+.65*u),4.2-j*1.1,j?l:h)}],
+ reel:['near',(k,l,h,t,w)=>{const u=.5+.5*sn(t*mv(w,2)),x=10+u*8;d_(-x,0,7.5,h);d_(x,0,7.5,l);lineD(4,-x+9,0,x-9,0,2,mix(k,l,.7))}],
+ tough:['near',(k,l,h,t)=>{const p=sn(t*2)*1.2;d_(-7-p,0,11.5,l);d_(7+p,0,11.5,h);ring_(12,22,1.6,mix(k,l,.6),t*.2)}],
+ ram:['near',(k,l,h,t,w)=>{const u=fr(t*mv(w,.8)),x=u<.5?-18+ez(u*2)*20:2-(u-.5)*40,b=u>.5?ez((u-.5)*2):0;for(let i=3;i>0;i--)d_(x-i*6*(u<.5?1:0),0,8-i*1.6,mix(k,l,.7-i*.13));d_(x,0,9,h);for(let i=-1;i<2;i++)d_(15+b*7,i*(9+b*4),4.6*(1-b*.5),l)}],
+ frenzy:['near',(k,l,h,t,w)=>{for(let i=0;i<9;i++){const a=t*mv(w,3.4)-i*.38;d_(cs(a)*(17-i*.7),sn(a)*(17-i*.7),5.8-i*.55,i?l:h)}d_(0,0,4,h)}],
  // blocking
  guard:['block',(k,l,h,t,w)=>{for(let i=-2;i<=2;i++)d_(cs(i*.5)*17-3,sn(i*.5)*19,5,h);d_(-11,0,8,l)}],
  long:['block',(k,l,h,t)=>{for(let j=0;j<2;j++)for(let i=-2;i<=2;i++)d_(cs(i*.46)*(14+j*10)-4,sn(i*.46)*(16+j*8),3.8,j?l:h);d_(-13,0,6,l)}],

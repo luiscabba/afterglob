@@ -94,3 +94,6 @@ let rs=0;function roomSound(mi,t){if(!ac||snd===2)return;const s=Math.floor(t*4)
  else if(mi===12){if(r<.03){const f=rand(700,1100);tone(f,f*1.5,.08,'sine',.045)}}
  else if(mi===8){if(s%8===0)tone(1200,1190,.02,'triangle',.035)}
  else if(mi===7||mi===1||mi===13){if(r<.02){const f=rand(90,150);tone(f,f*1.35,.5,'sawtooth',.012)}}}
+
+// the same sound never piles up: a burst of hits is one thump, not forty
+{const GAP={shot:28,hit:45,conf:60,tick:45,boom:60,land:60,reflect:60,arc:60,zap:80,block:40},last={};for(const n in GAP)if(SFX[n]){const f=SFX[n];SFX[n]=(...a)=>{const t=performance.now();if(snd===2||t-(last[n]||0)<GAP[n])return;last[n]=t;f(...a)}}}

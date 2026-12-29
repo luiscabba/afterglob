@@ -10,7 +10,7 @@ const UP=-400,MAPS=[
 // Ziggurat: hold the summit, but its roof only shelters you from above
 ['#93795a',[[120,UP,120,960]],[[300,1110,1800,240],[570,930,1260,180],[810,750,780,180],[1050,570,300,180],[960,UP,480,700]],[[400,1050],[700,870]]],
 // Gate: two towers, one doorway. Whoever crosses is seen from both ends
-['#94664a',[[420,630,240,720],[0,870,210,480],[660,810,150,60]],[[900,780,600,60],[840,1170,720,180],[1110,UP,180,990]],[[540,570],[105,810]]],
+['#94664a',[[420,630,240,720],[0,870,210,480],[660,810,150,60,'solid',0,0,1,1]],[[900,780,600,60],[840,1170,720,180],[1110,UP,180,990]],[[540,570],[105,810]]],
 // Shaft: a wide mouth and a narrow floor. Falling in is easy, staying alive there is not
 ['#857a69',[[0,540,450,810],[450,780,210,570],[780,UP,90,900]],[[900,1110,600,240],[1140,750,120,360],[1140,UP,120,880]],[[240,480],[960,1050]]],
 // Colonnade: columns break every long shot, their tops give it back
@@ -39,13 +39,30 @@ const UP=-400,MAPS=[
 const count=ids=>{const c={};for(const i of ids)c[i]=(c[i]||0)+1;return c};
 // all 24 ways four players can fill the four starting spots (0 and 2 are on the left, 1 and 3 on the right)
 const PERMS=(()=>{const o=[],go=(a,l)=>l.length?l.forEach((x,i)=>go([...a,x],l.filter((_,j)=>j!==i))):o.push(a);go([],[0,1,2,3]);return o})();
-function newWorld(mi,seats,teams,rot=0){const m=MAPS[mi],mk=a=>({x:a[0],y:a[1],w:a[2],h:a[3],ox:a[0],oy:a[1],t:a[4]||'solid',ax:a[5]||0,ay:a[6]||0,per:a[7]||1,dx:0,dy:0,hp:70});
+// Block corners, pillar caps and thin floors are made of bricks that break off. What is left always joins up,
+// so a room stays playable with every brick gone. A brick with nothing solid beside it falls too.
+// par is the unbroken block a brick came from: while it is whole, everything treats it as one piece
+function bricks(rects){const src=rects.slice(),meet=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;for(const r of src){if(r.t!=='solid'||r.y<=300||r.keep)continue;const others=src.filter(q=>q!==r&&q.t!=='crate'&&q.t!=='move'),cells=[],free=(x,y,w,h)=>x>=18&&x+w<=VW-18&&!others.some(q=>meet({x:x-1,y:y-1,w:w+2,h:h+1},q));
+  const thin_=r.h<=60;if(thin_){if(others.every(q=>!meet({x:r.x-2,y:r.y-1,w:r.w+4,h:r.h+2},q)))continue;const n=Math.round(r.w/60),w=r.w/n;for(let i=0;i<n;i++){const x=r.x+i*w;if(!others.some(q=>meet({x:x+1,y:r.y-1,w:w-2,h:r.h+2},q)))cells.push([x,r.y,w,r.h])}}
+  else if(r.w<240){const n=Math.max(2,Math.round(r.w/60)),w=r.w/n;if(r.h>=180)for(let i=0;i<n;i++)if(free(r.x+i*w,r.y,w,60))cells.push([r.x+i*w,r.y,w,60])}
+  else for(const s of[0,1])for(const[i,j]of r.h>=180?[[0,0],[1,0],[0,1]]:[[0,0]]){const x=s?r.x+r.w-60*(i+1):r.x+60*i,y=r.y+60*j;if(i===1&&!cells.some(c=>c[1]===r.y&&Math.abs(c[0]-x)===60))continue;if(j===1&&!cells.some(c=>c[0]===x&&c[1]===r.y))continue;if(j?!others.some(q=>meet({x:x-1,y:y+1,w:62,h:58},q))&&x>=18&&x+60<=VW-18:free(x,y,60,60))cells.push([x,y,60,60])}
+  if(!cells.length)continue;
+  // what is left of the block, cut into rows
+  const par={...r,whole:true},at=rects.indexOf(r),piece=(x,y,w,h,o)=>({...r,x,y,w,h,ox:x,oy:y,par,fat:!thin_,...o}),out=cells.map(c=>piece(...c,{br:1,hp:90,hp0:90})),ys=[...new Set([r.y,r.y+r.h,...cells.flatMap(c=>[c[1],c[1]+c[3]])])].sort((a,b)=>a-b);
+  for(let i=0;i<ys.length-1;i++){const y=ys[i],h=ys[i+1]-y;let sp=[[r.x,r.x+r.w]];for(const c of cells)if(c[1]<=y&&c[1]+c[3]>y)sp=sp.flatMap(([l,q])=>[[l,Math.min(q,c[0])],[Math.max(l,c[0]+c[2]),q]].filter(z=>z[1]-z[0]>.5));for(const[l,q]of sp)out.push(piece(l,y,q-l,h))}
+  par.n=out.length;rects.splice(at,1,...out)}}
+// the parts of a block you can stand on
+const topsOf=(a,rects)=>{let sp=[[a.x,a.x+a.w]];for(const b of rects)if(b!==a&&b.t==='solid'&&!b.dead&&b.par!==a&&b.y<a.y&&b.y+b.h>=a.y)sp=sp.flatMap(([l,q])=>[[l,Math.min(q,b.x)],[Math.max(l,b.x+b.w),q]].filter(z=>z[1]-z[0]>1));return sp};
+// everything solid right now, with unbroken blocks as one piece. Worked out again only when something breaks
+function solids(W){if(W.sol&&W.solv===W.dv)return W.sol;W.solv=W.dv;const o=[],full=[];for(const r of W.rects)if(r.par&&r.dead)r.par.whole=false;for(const r of W.rects){if(r.dead)continue;const q=r.par&&r.par.whole?r.par:r;if(!o.includes(q))o.push(q)}for(const r of o)if(r.t==='solid'||r.t==='pad')r.tops=topsOf(r,o);return W.sol=o}
+const same=(r,q)=>r===q||!!(q&&r.par&&r.par===q.par);
+function newWorld(mi,seats,teams,rot=0){const m=MAPS[mi],mk=a=>({x:a[0],y:a[1],w:a[2],h:a[3],ox:a[0],oy:a[1],t:a[4]||'solid',ax:a[5]||0,ay:a[6]||0,per:a[7]||1,keep:a[8],dx:0,dy:0,hp:70});
  const rects=[];for(const a of m[1]){rects.push(mk(a));const b=a.slice();b[0]=VW-a[0]-a[2];if(b[5])b[5]=-b[5];rects.push(mk(b))}for(const a of m[2])rects.push(mk(a));
+ bricks(rects);
  // ledges on ropes can be shot down. They are whole again next round
- for(const r of rects)if(r.t==='solid'&&r.y>300&&r.h<=60&&!rects.some(q=>q!==r&&(Math.abs(q.x+q.w-r.x)<2||Math.abs(r.x+r.w-q.x)<2||q.x<r.x+r.w&&q.x+q.w>r.x)&&q.y<=r.y&&q.y+q.h>=r.y)&&!rects.some(q=>q!==r&&q.x<r.x+r.w&&q.x+q.w>r.x&&Math.abs(q.y-r.y-r.h)<2)){r.hung=true;r.hp=r.hp0=260}
+ for(const r of rects)if(r.t==='solid'&&r.y>300&&r.h<=60&&!r.par&&!rects.some(q=>q!==r&&(Math.abs(q.x+q.w-r.x)<2||Math.abs(r.x+r.w-q.x)<2||q.x<r.x+r.w&&q.x+q.w>r.x)&&q.y<=r.y&&q.y+q.h>=r.y)&&!rects.some(q=>q!==r&&q.x<r.x+r.w&&q.x+q.w>r.x&&Math.abs(q.y-r.y-r.h)<2)){r.hung=true;r.hp=r.hp0=200}
  const sp=[m[3][0],[VW-m[3][0][0],m[3][0][1]],m[3][1],[VW-m[3][1][0],m[3][1][1]]],order=PERMS[(rot|0)%24]||PERMS[0];
- for(const a of rects){if(a.t!=='solid'&&a.t!=='pad')continue;let sp=[[a.x,a.x+a.w]];for(const b of rects)if(b!==a&&b.t==='solid'&&b.y<a.y&&b.y+b.h>=a.y)sp=sp.flatMap(([l,q])=>[[l,Math.min(q,b.x)],[Math.max(l,b.x+b.w),q]].filter(z=>z[1]-z[0]>1));a.tops=sp}
- const W={mi,t:0,rects,sp,bullets:[],players:[],zones:[],water:VH-20,ts:1,ev:[],nid:1,teams,frozen:true};
+ const W={mi,dv:0,t:0,rects,sp,bullets:[],players:[],zones:[],water:VH-20,ts:1,ev:[],nid:1,teams,frozen:true};
  seats.forEach((s,i)=>{if(!s)return;const st=statsOf(s.parts),q=sp[order[i]],sc=Math.min(2.5,st.size*clamp(1+(st.hp-100)*.0009,.9,1.5));
   W.players.push({i,x:q[0],y:q[1],vx:0,vy:0,aim:q[0]<VW/2?0:Math.PI,w:46*sc,h:54*sc,sc,s:st,hp:st.hp,ammo:st.ammo,re:0,ft:0,idle:0,bt:0,bc:0,gr:null,coy:0,jb:0,aj:st.jumps,wall:0,wt:0,slow:0,burn:0,burnT:0,burnBy:-1,dmgT:9,rev:st.revive,alive:true,k:0,pk:0,latch:0,seq:0,bot:s.bot,ai:{e:0,d:1,t:0,seen:new Set()},v:null,parts:s.parts,cnt:count(s.parts),full:true,combo:0,wu:0,et:0,en:0,tc:0,oc:{}})});
  return W}
@@ -56,7 +73,7 @@ function moveRects(W,t){for(const r of W.rects)if(r.t==='move'){const s=Math.sin
 const over=(p,r)=>p.x+p.w/2>r.x&&p.x-p.w/2<r.x+r.w&&p.y+p.h/2>r.y&&p.y-p.h/2<r.y+r.h;
 // a springy cap: land on it and it throws you, higher if you hold jump
 function fling(p,r,emit){p.vy=-1374;p.gr=null;p.coy=0;p.jt=0;p.aj=p.s.jumps;emit&&emit('u',p.i,Math.round(r.x+r.w/2),r.y)}
-const thin=r=>r.h<=60&&(r.t==='solid'||r.t==='move'); // ledges you can fall through
+const thin=r=>r.h<=60&&!r.fat&&(r.t==='solid'||r.t==='move'); // ledges you can fall through
 function movePlayer(W,p,dt,emit){const s=p.s,k=p.k,press=k&~p.pk,rg=s.rage&&p.hp<s.hp*.4?1+.5*s.rage:1,sl=p.slow>0?.5:1;
  if(p.gr&&live(p.gr)&&p.gr.t==='move'){p.x+=p.gr.dx;p.y+=p.gr.dy}
  const dir=(k&R?1:0)-(k&L?1:0),mx=s.speed*rg*sl,ac=(p.gr?5200:3400)*dt;
@@ -76,14 +93,14 @@ function movePlayer(W,p,dt,emit){const s=p.s,k=p.k,press=k&~p.pk,rg=s.rage&&p.hp
  if(s.glide&&(k&J)&&p.vy>0&&!p.gr)p.vy=Math.min(p.vy,Math.max(70,190-50*s.glide));
  p.vy=Math.min(p.vy,1600);
  p.x+=p.vx*dt;p.wall=0;
- for(const r of W.rects)if(live(r)&&r!==p.thru&&r.t!=='hot'&&over(p,r)){if(p.y+p.h/2-r.y<9){p.y=r.y-p.h/2;continue}
+ for(const r of W.rects)if(live(r)&&!same(r,p.thru)&&r.t!=='hot'&&over(p,r)){if(p.y+p.h/2-r.y<9){p.y=r.y-p.h/2;continue}
   if(p.x<r.x+r.w/2){p.x=r.x-p.w/2;p.wall=1}else{p.x=r.x+r.w+p.w/2;p.wall=-1}if(p.vx*p.wall>0)p.vx=0}
  if(p.x<p.w/2+18){p.x=p.w/2+18;p.wall=-1;if(p.vx<0)p.vx=0}if(p.x>VW-18-p.w/2){p.x=VW-18-p.w/2;p.wall=1;if(p.vx>0)p.vx=0}if(p.y<70){p.wall=0;if(p.y<-60){p.y=-60;if(p.vy<0)p.vy=0}}
  const wasG=p.gr,vy=p.vy;p.y+=p.vy*dt;p.gr=null;
- for(const r of W.rects)if(live(r)&&r!==p.thru&&r.t!=='hot'&&over(p,r)){if(p.y<r.y+r.h/2){p.y=r.y-p.h/2;if(r.t==='pad'){fling(p,r,emit);continue}p.gr=r;p.aj=s.jumps;if(p.vy>0)p.vy=0}else{p.y=r.y+r.h+p.h/2;if(p.vy<0)p.vy=0}}
- if(!p.gr&&p.vy>=0)for(const r of W.rects)if(live(r)&&r!==p.thru&&r.t!=='hot'&&Math.abs(p.y+p.h/2-r.y)<3&&p.x+p.w/2>r.x&&p.x-p.w/2<r.x+r.w){if(r.t==='pad'){fling(p,r,emit);break}p.gr=r;p.y=r.y-p.h/2;p.aj=s.jumps;p.vy=0}
+ for(const r of W.rects)if(live(r)&&!same(r,p.thru)&&r.t!=='hot'&&over(p,r)){if(p.y<r.y+r.h/2){p.y=r.y-p.h/2;if(r.t==='pad'){fling(p,r,emit);continue}p.gr=r;p.aj=s.jumps;if(p.vy>0)p.vy=0}else{p.y=r.y+r.h+p.h/2;if(p.vy<0)p.vy=0}}
+ if(!p.gr&&p.vy>=0)for(const r of W.rects)if(live(r)&&!same(r,p.thru)&&r.t!=='hot'&&Math.abs(p.y+p.h/2-r.y)<3&&p.x+p.w/2>r.x&&p.x-p.w/2<r.x+r.w){if(r.t==='pad'){fling(p,r,emit);break}p.gr=r;p.y=r.y-p.h/2;p.aj=s.jumps;p.vy=0}
  if(p.gr&&!wasG&&vy>260)emit&&emit('l',p.i,Math.round(vy));
- if(p.thru&&!over(p,p.thru))p.thru=null;
+ if(p.thru&&!over(p,p.thru)&&!(p.thru.par&&W.rects.some(r=>live(r)&&r.par===p.thru.par&&over(p,r))))p.thru=null;
  p.pk=k}
 function shoot(W,p,a,o={}){if(W.bullets.length>150)return;const s=p.s,m=o.m||1,q=.72+.28*Math.sqrt(m);W.bullets.push({id:W.nid++,o:p.i,x:(o.x??p.x)+Math.cos(a)*(o.off??30)*p.sc,y:(o.y??p.y)+Math.sin(a)*(o.off??30)*p.sc-2,vx:Math.cos(a)*s.bspd*(o.v||1),vy:Math.sin(a)*s.bspd*(o.v||1),g:s.bgrav,r:clamp(s.brad*(o.r||1)*(.6+s.dmg/90)*q,3.5,26),d:s.dmg*(o.d||1)*m,b:s.bounce,pi:s.pierce,th:s.thru,hs:[],life:4.5,age:0,fly:0,crumb:o.crumb||0,cu:o.x===undefined?p.lag||0:0,s})}
 // Nobody goes from full to gone in a blink. Hits landing close together count in full up to half your health,
@@ -100,8 +117,10 @@ function hurt(W,p,d,by,em,o={}){if(!p.alive||W.over>0)return false;if(p.bt>0&&!o
  return true}
 function boom(W,x,y,r,d,by,em,skip){em('x',Math.round(x),Math.round(y),Math.round(r),by);
  for(const p of W.players)if(p.alive&&p!==skip&&foe(W,p.i,by)){const q=Math.hypot(p.x-x,p.y-y);if(q<r+p.w/2){const f=1-.5*q/(r+p.w/2);if(hurt(W,p,d*f,by,em)){p.vx+=(p.x-x)/(q||1)*420*f;p.vy+=(p.y-y)/(q||1)*420*f-160}}}
- for(const c of W.rects)if((c.t==='crate'||c.hung)&&live(c)&&Math.hypot(clamp(x,c.x,c.x+c.w)-x,clamp(y,c.y,c.y+c.h)-y)<r*.8)hitCrate(W,c,d,em,x)}
-function hitCrate(W,c,d,em,x=c.x){if(!live(c)||W.frozen)return;c.hp-=d;const i=W.rects.indexOf(c);if(c.hp<=0){c.dead=true;em('c',i)}else em('e',i,Math.round(c.hp/(c.hp0||70)*100)/100,Math.round(x))}
+ for(const c of W.rects)if((c.t==='crate'||c.hung||c.br)&&live(c)){const q=Math.hypot(clamp(x,c.x,c.x+c.w)-x,clamp(y,c.y,c.y+c.h)-y);if(q<r*.85)hitCrate(W,c,Math.max(d,45)*2.4*(1-.55*q/r),em,x)}}
+// bricks with no way back to something solid come down
+function loose(W,em){const L=W.rects.filter(r=>r.br&&live(r)),ok=new Set(),by=(a,b)=>a.x<=b.x+b.w+1&&a.x+a.w>=b.x-1&&a.y<=b.y+b.h+1&&a.y+a.h>=b.y-1&&!(Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)<3&&Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)<3);let q=W.rects.filter(r=>live(r)&&r.t==='solid'&&!r.br&&!r.hung);while(q.length){const n=[];for(const b of L)if(!ok.has(b)&&q.some(a=>by(a,b))){ok.add(b);n.push(b)}q=n}for(const b of L)if(!ok.has(b)){b.dead=true;W.dv++;em('c',W.rects.indexOf(b),0)}}
+function hitCrate(W,c,d,em,x=c.x){if(!live(c)||W.frozen)return;c.hp-=d;const i=W.rects.indexOf(c);if(c.hp<=0){c.dead=true;W.dv++;em('c',i,Math.round(x));if(c.br)loose(W,em)}else em('e',i,Math.round(c.hp/(c.hp0||70)*100)/100,Math.round(x))}
 const near=(W,p,x=p.x,y=p.y,ex)=>{let b=null,bd=1e9;for(const q of W.players)if(q.alive&&q!==ex&&foe(W,q.i,p.i)){const d=Math.hypot(q.x-x,q.y-y);if(d<bd){bd=d;b=q}}return b};
 function doBlock(W,p,em,again){const s=p.s;if(p.lag>.03&&p.lh&&W.t-p.lh[0]<p.lag+.03){p.hp=Math.min(s.hp,p.hp+p.lh[1]);p.lh=null}p.bt=Math.max(p.bt,s.guard);if(!again){p.bc=s.bcd;p.en=s.echo;p.et=.55}em('b',p.i);if(s.wind)p.wu=s.wind;
  if(s.pool)W.zones.push({k:1,x:p.x,y:p.y+p.h/2,r:110+15*s.pool,l:3,o:p.i,n:s.pool});
@@ -152,7 +171,7 @@ function step(W,dt){const em=(...a)=>W.ev.push(a);W.t+=dt;moveRects(W,W.t);
    for(const r of W.rects)if(live(r)&&r.t!=='hot'&&b.x+b.r*.6>r.x&&b.x-b.r*.6<r.x+r.w&&b.y+b.r*.6>r.y&&b.y-b.r*.6<r.y+r.h){hr=r;(ox<=r.x-b.r*.55||ox>=r.x+r.w+b.r*.55)?hx=1:hy=1;break}
    if(b.x<18||b.x>VW-18)hx=2;
    if(b.in&&hr===b.in){hr=null;hx=hx===2?2:0;hy=0}else if(b.in&&!hr)b.in=null;
-   if(hr||hx){if(hr&&(hr.t==='crate'||hr.hung))hitCrate(W,hr,b.d,em,b.x);
+   if(hr||hx){if(hr&&(hr.t==='crate'||hr.hung||hr.br))hitCrate(W,hr,b.d,em,b.x);
     if(hr&&b.pi>0&&hx!==2){b.pi--;b.in=hr;em('k',Math.round(b.x),Math.round(b.y),b.o,0)}
     else if(b.b>0){b.b--;b.d*=1+s.bgain;if(hx)b.vx*=-1;else b.vy*=-1;b.x=ox;b.y=oy;if(s.sbounce&&o){const q=near(W,o,b.x,b.y);if(q&&!seg(b.x,b.y,q.x,q.y,W)){const v=Math.hypot(b.vx,b.vy),a=Math.atan2(q.y-b.y,q.x-b.x);b.vx=Math.cos(a)*v;b.vy=Math.sin(a)*v-b.g*Math.hypot(q.x-b.x,q.y-b.y)/v*.5}}em('k',Math.round(b.x),Math.round(b.y),b.o,1);if(s.boom&&!b.crumb)boom(W,b.x,b.y,70+20*s.boom,b.d*.3*s.boom,b.o,em)}
     else if(s.stick&&!b.crumb){b.st=1;b.x=ox;b.y=oy;b.vx=b.vy=b.g=0;b.life=.8;em('k',Math.round(b.x),Math.round(b.y),b.o,1);break}

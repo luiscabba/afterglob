@@ -1,6 +1,6 @@
 'use strict';
 // World and rules. The host runs this in full; guests reuse movePlayer to predict themselves.
-const VW=2400,VH=1350,UW=1600,UH=900,L=1,R=2,J=4,DN=8,F=16,B=32,DT=1/60;
+const VW=2400,VH=1350,UW=1600,UH=900,L=1,R=2,J=4,F=16,B=32,DT=1/60;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 // Arenas. Rules for every one: a single idea; built on a 30 unit grid; everything stands on the ground,
 // hangs from above or grows out of a wall, and only lifts move; no starting spot sees another;
@@ -78,8 +78,8 @@ function moveRects(W,t){for(const r of W.rects)if(r.tipT!==undefined&&!r.dead){c
 const over=(p,r)=>p.x+p.w/2>r.x&&p.x-p.w/2<r.x+r.w&&p.y+p.h/2>r.y&&p.y-p.h/2<r.y+r.h;
 // a springy cap: land on it and it throws you, higher if you hold jump
 function fling(p,r,emit){p.vy=-1374;p.gr=null;p.coy=0;p.jt=0;p.aj=p.s.jumps;emit&&emit('u',p.i,Math.round(r.x+r.w/2),r.y)}
-const thin=r=>r.h<=60&&!r.fat&&(r.t==='solid'||r.t==='move'); // ledges you can fall through
-function movePlayer(W,p,dt,emit){const s=p.s,k=p.k,press=k&~p.pk,rg=(s.rage&&p.hp<s.hp*.4?1+.5*s.rage:1)*(p.frT>0?1.25+.1*s.frenzy:1),sl=p.slow>0?.5:1;
+const thin=r=>r.h<=60&&!r.fat&&(r.t==='solid'||r.t==='move'); // ledges a gate or tunnel can knock you through
+function movePlayer(W,p,dt,emit){if(p.sure){const e=p.eb;p.im=[p.x-e[0],p.y-e[1],p.vx-e[2],p.vy-e[3]]}const s=p.s,k=p.k,press=k&~p.pk,rg=(s.rage&&p.hp<s.hp*.4?1+.5*s.rage:1)*(p.frT>0?1.25+.1*s.frenzy:1),sl=p.slow>0?.5:1;
  if(p.gr&&live(p.gr)&&(p.gr.t==='move'||p.gr.tipT!==undefined)){p.x+=p.gr.dx;p.y+=p.gr.dy}
  const dir=(k&R?1:0)-(k&L?1:0),mx=s.speed*rg*sl,ice=!!(W.qk&&W.qk.ice&&p.gr),ac=(p.gr?ice?1150:5200:3400)*dt;
  if(p.wt>0)p.wt-=dt;
@@ -92,7 +92,6 @@ function movePlayer(W,p,dt,emit){const s=p.s,k=p.k,press=k&~p.pk,rg=(s.rage&&p.h
   if(ok){p.jt=.13;p.jb=0;p.coy=0;p.gr=null;emit&&emit('j',p.i,ok-1)}}
  // let go early and the jump stays low
  if(p.jt>0){p.jt-=dt;if(!(k&J)){if(p.vy<-200)p.vy*=1-.5*Math.min(1,p.jt/.1);p.jt=0}}
- if((k&DN)&&p.gr&&thin(p.gr)&&!p.thru){p.thru=p.gr;p.gr=null;p.coy=0;p.y+=4;p.vy=Math.max(p.vy,140)}
  p.vy+=s.grav*(p.vy<0?(k&J)?2200:3000:3225)*dt; // quick off the ground, short hang, heavy fall. Same height as ever
  if(p.wall&&dir===p.wall){const m=s.cling?0:170;if(p.vy>m)p.vy=m;if(s.cling)p.aj=s.jumps}
  if(s.glide&&(k&J)&&p.vy>0&&!p.gr)p.vy=Math.min(p.vy,Math.max(70,190-50*s.glide));
@@ -106,7 +105,7 @@ function movePlayer(W,p,dt,emit){const s=p.s,k=p.k,press=k&~p.pk,rg=(s.rage&&p.h
  if(!p.gr&&p.vy>=0)for(const r of W.rects)if(live(r)&&!same(r,p.thru)&&r.t!=='hot'&&Math.abs(p.y+p.h/2-r.y)<3&&p.x+p.w/2>r.x&&p.x-p.w/2<r.x+r.w){if(r.t==='pad'){fling(p,r,emit);break}p.gr=r;p.y=r.y-p.h/2;p.aj=s.jumps;p.vy=0}
  if(p.gr&&!wasG&&vy>260)emit&&emit('l',p.i,Math.round(vy));
  if(p.thru&&!over(p,p.thru)&&!(p.thru.par&&W.rects.some(r=>live(r)&&r.par===p.thru.par&&over(p,r))))p.thru=null;
- p.pk=k}
+ p.pk=k;if(p.sure)p.eb=[p.x,p.y,p.vx,p.vy]}
 function shoot(W,p,a,o={}){if(W.bullets.length>150)return;const s=p.s,m=o.m||1,q=.72+.28*Math.sqrt(m);W.bullets.push({id:W.nid++,o:p.i,x:(o.x??p.x)+Math.cos(a)*(o.off??30)*p.sc,y:(o.y??p.y)+Math.sin(a)*(o.off??30)*p.sc-2,vx:Math.cos(a)*s.bspd*(o.v||1),vy:Math.sin(a)*s.bspd*(o.v||1),g:s.bgrav,r:clamp(s.brad*(o.r||1)*(.6+s.dmg/90)*q,3.5,26),d:s.dmg*(o.d||1)*m,b:s.bounce,pi:s.pierce,th:s.thru,hs:[],life:s.short?(470+rand(130))/(s.bspd*(o.v||1)):4.5,age:0,fly:0,crumb:o.crumb||0,cu:o.x===undefined?p.lag||0:0,s})}
 // Nobody goes from full to gone in a blink. Hits landing close together count in full up to half your health,
 // then at a quarter strength, so it takes a shot worth about three times your health to drop you at once
@@ -235,7 +234,7 @@ function bot(W,p,dt){const ai=p.ai,t=near(W,p);let k=0;if(!t||W.frozen){p.k=0;re
  else if(ai.go>0){d=ai.gd;if(p.vy>-60&&p.aj>0)jump=true;if(p.wall===d&&p.vy>0)jump=true;if(ai.go<.55&&g(p.x))ai.go=0}
  else{if(!g(p.x)){let bx=VW/2,bd=1e9;for(const r of W.rects)if(live(r)&&r.t!=='hot'&&r.y>p.y-60){const cx=clamp(p.x,r.x+20,r.x+r.w-20),q=Math.abs(cx-p.x)+Math.max(0,p.y-r.y)*2;if(q<bd){bd=q;bx=cx}}d=Math.sign(bx-p.x)||1;if(p.vy>120)jump=true}else if(p.wall===d&&p.vy>0)jump=true}
  if(d>0)k|=R;if(d<0)k|=L;
- if(jump&&!(p.pk&J)||(p.pk&J&&p.vy<-200))k|=J;if(p.gr&&thin(p.gr)&&t.y>p.y+150&&ad<500&&rand()<.05)k|=DN;
+ if(jump&&!(p.pk&J)||(p.pk&J&&p.vy<-200))k|=J;
  // now and then a bot goes for the trick in the room
  if((ai.q=(ai.q||0)-dt)<=0){ai.q=rand(1.2,3);ai.qb=rand()<.45?.9:0}const Bt=(ai.qb=(ai.qb||0)-dt)>0&&W.qk&&W.qk.bait&&W.qk.bait(W,W.q,p,t),go_=Bt&&!seg(p.x,p.y,Bt[0]+Math.sign(p.x-Bt[0])*40,Bt[1]-34,W);
  const ds=Math.hypot(dx,t.y-p.y),tm=ds/p.s.bspd,a=Math.atan2(t.y+t.vy*tm*.3-.5*p.s.bgrav*tm*tm-p.y,dx+t.vx*tm*.55)+ai.e,a_=go_?Math.atan2(Bt[1]-p.y-.5*p.s.bgrav*(Math.hypot(Bt[0]-p.x,Bt[1]-p.y)/p.s.bspd)**2,Bt[0]-p.x):a;

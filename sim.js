@@ -10,7 +10,7 @@ const UP=-400,MAPS=[
 // Ziggurat: hold the summit, but its roof only shelters you from above
 ['#93795a',[[120,UP,120,960]],[[300,1110,1800,240],[570,930,1260,180],[810,750,780,180],[1050,570,300,180],[960,UP,480,700]],[[400,1050],[700,870]]],
 // Gate: two towers, one doorway. Whoever crosses is seen from both ends
-['#94664a',[[420,630,240,720],[0,870,210,480],[660,810,150,60,'solid',0,0,1,1]],[[900,780,600,60],[840,1170,720,180],[1110,UP,180,990]],[[540,570],[105,810]]],
+['#94664a',[[420,630,240,720],[0,870,210,480],[660,810,150,60,'solid',0,0,1,1]],[[900,780,600,60,'solid',0,0,1,1],[840,1170,720,180],[1020,UP,360,940]],[[540,570],[105,810]]],
 // Shaft: a wide mouth and a narrow floor. Falling in is easy, staying alive there is not
 ['#857a69',[[0,540,450,810],[450,780,210,570],[780,UP,90,900]],[[900,1110,600,240],[1140,750,120,360],[1140,UP,120,880]],[[240,480],[960,1050]]],
 // Colonnade: columns break every long shot, their tops give it back
@@ -236,9 +236,11 @@ function bot(W,p,dt){const ai=p.ai,t=near(W,p);let k=0;if(!t||W.frozen){p.k=0;re
  else{if(!g(p.x)){let bx=VW/2,bd=1e9;for(const r of W.rects)if(live(r)&&r.t!=='hot'&&r.y>p.y-60){const cx=clamp(p.x,r.x+20,r.x+r.w-20),q=Math.abs(cx-p.x)+Math.max(0,p.y-r.y)*2;if(q<bd){bd=q;bx=cx}}d=Math.sign(bx-p.x)||1;if(p.vy>120)jump=true}else if(p.wall===d&&p.vy>0)jump=true}
  if(d>0)k|=R;if(d<0)k|=L;
  if(jump&&!(p.pk&J)||(p.pk&J&&p.vy<-200))k|=J;if(p.gr&&thin(p.gr)&&t.y>p.y+150&&ad<500&&rand()<.05)k|=DN;
- const ds=Math.hypot(dx,t.y-p.y),tm=ds/p.s.bspd,a=Math.atan2(t.y+t.vy*tm*.3-.5*p.s.bgrav*tm*tm-p.y,dx+t.vx*tm*.55)+ai.e;
- let q=a-p.aim;q=Math.atan2(Math.sin(q),Math.cos(q));p.aim+=clamp(q,-9*dt,9*dt);
- if(Math.abs(q)<.2&&(!hid||p.s.bounce||p.s.pierce)&&(ai.f=(ai.f||0)+dt)>.16)k|=F;if(ai.f>1.1)ai.f=-.35;
+ // now and then a bot goes for the trick in the room
+ if((ai.q=(ai.q||0)-dt)<=0){ai.q=rand(1.2,3);ai.qb=rand()<.45?.9:0}const Bt=(ai.qb=(ai.qb||0)-dt)>0&&W.qk&&W.qk.bait&&W.qk.bait(W,W.q,p,t),go_=Bt&&!seg(p.x,p.y,Bt[0]+Math.sign(p.x-Bt[0])*40,Bt[1]-34,W);
+ const ds=Math.hypot(dx,t.y-p.y),tm=ds/p.s.bspd,a=Math.atan2(t.y+t.vy*tm*.3-.5*p.s.bgrav*tm*tm-p.y,dx+t.vx*tm*.55)+ai.e,a_=go_?Math.atan2(Bt[1]-p.y-.5*p.s.bgrav*(Math.hypot(Bt[0]-p.x,Bt[1]-p.y)/p.s.bspd)**2,Bt[0]-p.x):a;
+ let q=a_-p.aim;q=Math.atan2(Math.sin(q),Math.cos(q));p.aim+=clamp(q,-9*dt,9*dt);
+ if(Math.abs(q)<.2&&(go_||!hid||p.s.bounce||p.s.pierce)&&(ai.f=(ai.f||0)+dt)>.16)k|=F;if(ai.f>1.1)ai.f=-.35;
  if(p.bc<=0){for(const b of W.bullets)if(foe(W,b.o,p.i)&&!ai.seen.has(b.id)&&Math.hypot(b.x-p.x,b.y-p.y)<120&&(b.x-p.x)*b.vx<0){ai.seen.add(b.id);if(rand()<.4)k|=B}
   if((p.s.blast||p.s.frost||p.s.ring||p.s.pull)&&ds<150&&rand()<.04)k|=B}
  p.k=k}

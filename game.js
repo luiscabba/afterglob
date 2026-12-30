@@ -40,6 +40,8 @@ function feed(dt){for(const[c,i]of guests){const p=P(W,i);if(M.ph==='fight')c.gt
  const take=()=>{const q=l.shift();p.latch|=q[1]&(F|B);p.k=q[1];p.aim=q[2];p.seq=q[0];return q[1]};
  if(W.frozen){while(l.length)take();p.latch=0;p.sure=null;p.dry=0;continue}
  if(l.length>14)while(l.length>3){take();p.sure=null}
+ // on moving ground there is no old spot to go back to: they were carried along, so only their jump still counts
+ if(p.sure&&l.length&&(p.gr?.t==='move'||p.sure.at.gr?.t==='move')){for(let n=p.sure.ex.length;n-->0&&l.length;)p.latch|=take()&J;p.sure=null}
  if(p.sure&&l.length){const u=p.sure,e=p.eb,pd=[p.x-e[0],p.y-e[1],p.vx-e[2],p.vy-e[3]];Object.assign(p,u.at);const n=u.ex.length;let j=0;while(j<n&&l.length){const k=take();move1(p,k,u.ex[j++])}
   if(j<n){const at=keepMv(p),ex=u.ex.slice(j);for(const e of ex)move1(p,p.k,e);p.sure={at,ex}}else p.sure=null;p.x+=pd[0];p.y+=pd[1];p.vx+=pd[2];p.vy+=pd[3]}
  // a line that never empties is only delay: walk the extra steps at once
@@ -97,7 +99,7 @@ function hopMe(){if(role==='host')hopAll(me);else{hop(me);conn?.open&&conn.send(
 function hopAll(i){hop(i);for(const[c,j]of guests)if(j!==i&&c.open)c.send({t:'hop',i})}
 // ---------- network
 // raise this with every release. Only the same version can play together
-const VER='0.17',PRE='gloob-'+VER.replace('.','-')+'-',AL='ABCDEFGHJKLMNPQRSTUVWXYZ',cfg=()=>{const b=Q.get('broker');return b?{host:b.split(':')[0],port:+b.split(':')[1],path:'/',secure:false}:{}},boxed=()=>!!self.claude||/claude/.test(location.hostname);
+const VER='0.18',PRE='gloob-'+VER.replace('.','-')+'-',AL='ABCDEFGHJKLMNPQRSTUVWXYZ',cfg=()=>{const b=Q.get('broker');return b?{host:b.split(':')[0],port:+b.split(':')[1],path:'/',secure:false}:{}},boxed=()=>!!self.claude||/claude/.test(location.hostname);
 let lp=null,job=0,reN=0,gone=false;const loadPeer=()=>self.Peer?Promise.resolve():lp||(lp=['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'].reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=Q.get('peer')||u;s.onload=ok;s.onerror=no;document.head.append(s)})),Promise.reject()).catch(e=>{lp=null;throw e}));
 if(!boxed())addEventListener('load',()=>setTimeout(()=>loadPeer().catch(()=>{}),500)); // fetched early so Host and Join open at once
 const cid=(()=>{try{let c=sessionStorage.getItem('ag-cid');if(!c)sessionStorage.setItem('ag-cid',c=Math.random().toString(36).slice(2)+Date.now().toString(36));return c}catch{return Math.random().toString(36).slice(2)}})(); // lets you back into your own seat
@@ -148,7 +150,7 @@ let snapN=0,snapSeen=0,clk=null,gap_=.033,snapAt=0,jit_=.01;
 function snapIn(d){if(!W||!M||d.mi!==W.mi||!Array.isArray(d.p)||d.n<=snapSeen)return;snapSeen=d.n;snapAt=performance.now();gap_+=(clamp(d.W-(W.sW??d.W),0,.1)-gap_)*.06;W.sW=d.W;W.water=d.w;const raw=performance.now()/1000-d.W;clk=clk===null||raw<clk?raw:clk+Math.min(.0015,raw-clk);jit_+=(Math.min(.05,raw-clk)-jit_)*.05;const late=W.over>0||d.o?0:clamp(raw-clk,0,.16),now_=d.W+late;if(Math.abs(W.t-now_)>.12)W.t=now_;else W.t+=(now_-W.t)*.12;W.over=d.o?Math.max(W.over||0,1e-6):0;for(const i of d.c)if(W.rects[i]&&!W.rects[i].dead){W.rects[i].dead=true;W.dv++}W.zones=d.z.map(z=>({k:z[0],x:z[1],y:z[2],r:z[3],l:z[4],o:clamp(z[5]|0,0,3)}));
  for(const a of d.p){const p=P(W,a[0]);if(!p)continue;const was=p.alive;p.hp=a[6];p.ammo=p.i===me?Math.max(0,a[7]-shots.length):a[7];p.re=a[8];p.bc=a[9];p.bt=a[10];p.alive=!!(a[11]&1);p.slow=a[11]&4?.2:0;p.burnT=a[11]&8?.2:0;p.toxT=a[11]&16?.2:0;p.mkT=a[11]&32?.2:0;p.bubT=a[11]&64?.2:0;p.frT=a[11]&128?.2:0;
   if(p.i===me&&p.alive&&was&&a[12]===4294967295&&Math.hypot(a[1]-p.x,a[2]-p.y)<420){}
-  else if(p.i===me&&p.alive&&was){const h=hist.find(h=>h.s===a[12]),ex=a[1]-(h?h.x:p.x),ey=a[2]-(h?h.y:p.y),e=Math.hypot(ex,ey);if(e>140){p.x=a[1];p.y=a[2];p.vx=a[3];p.vy=a[4];hist=[]}else if(e>1.5){const k=e>60?.4:e>18?.22:.12;p.x+=ex*k;p.y+=ey*k;for(const q of hist){q.x+=ex*k;q.y+=ey*k}}
+  else if(p.i===me&&p.alive&&was){const h=hist.find(h=>h.s===a[12]),ex=a[1]-(h?h.x:p.x),ey=a[2]-(h?h.y:p.y),e=Math.hypot(ex,ey);if(e<130&&p.gr?.t==='move'&&a[11]&2){}else if(e>140){p.x=a[1];p.y=a[2];p.vx=a[3];p.vy=a[4];hist=[]}else if(e>1.5){const k=e>60?.4:e>18?.22:.12;p.x+=ex*k;p.y+=ey*k;for(const q of hist){q.x+=ex*k;q.y+=ey*k}}
    if(h&&e<=140){const dx=a[3]-h.vx,dy=a[4]-h.vy;if(Math.hypot(dx,dy)>200){p.vx+=dx;p.vy+=dy;for(const q of hist){q.vx+=dx;q.vy+=dy}}}}
   else{p.vx=a[3];p.vy=a[4];p.tx=clamp(a[1]+a[3]*late,30,VW-30);p.ty=a[2]+(a[11]&2?0:a[4]*late);p.ta=a[5];if(p.i!==me||!p.alive)p.gr=a[11]&2?{}:null;if(!was&&p.alive||Math.hypot(p.x-p.tx,p.y-p.ty)>160){p.x=p.tx;p.y=p.ty}}}
  const old=new Map(W.bullets.map(b=>[b.id,b]));const sent_=d.b.map(a=>{let b=old.get(a[0]);if(!b){const q=a[6]===me&&W.ghost&&W.ghost.shift();b={id:a[0],x:q?q.x:a[1],y:q?q.y:a[2],tr:q?q.tr:[]}}{const X=a[1]+a[3]*late,Y=a[2]+a[4]*late,k=Math.hypot(X-b.x,Y-b.y)>160?1:.35;b.x+=(X-b.x)*k;b.y+=(Y-b.y)*k}b.vx=a[3];b.vy=a[4];b.r=a[5];b.o=clamp(a[6]|0,0,3);b.g=a[7];b.fly=a[8];b.gr=P(W,b.o)?.s.grow||0;return b});
@@ -168,10 +170,13 @@ function predict(p,dt){const s=p.s,now=performance.now();shots=shots.filter(x=>n
 // ---------- input
 const wpt=()=>{const d=cv.width/cv.clientWidth;return{x:(mx*d-cv.width/2)/Z+cam.x,y:(my*d-cv.height/2)/Z+cam.y}};
 // where a shot must point to reach the nearest rival, allowing for drop and movement
-function lead(p,q=near(W,p)){if(!q)return null;const m=Math.hypot(q.x-p.x,q.y-p.y)/p.s.bspd;return Math.atan2(q.y+q.vy*m*.3-.5*p.s.bgrav*m*m-p.y,q.x+q.vx*m*.6-p.x)}
+function lead(p,q=near(W,p)){if(!q)return null;const m=Math.hypot(q.x-p.x,q.y-p.y)/p.s.bspd;return arcTo(p,q.x+q.vx*m*.6,q.y+q.vy*m*.3)}
 function aim(p){if(!usedTouch){const w=wpt();return Math.atan2(w.y-p.y,w.x-p.x)}let s=null;for(const k in th)if(th[k].fire)s=th[k];if(s)touchAim(p,s);return taim}
 // a shot goes to the spot you touch; touching a rival also allows for drop and movement
-function touchAim(p,s){mx=s.x;my=s.y;const w=wpt();let b=null,bd=95;for(const q of W.players){if(!q.alive||q.i===p.i||tm(q.i)===tm(p.i))continue;const d=Math.hypot(q.x-w.x,q.y-w.y);if(d<bd){bd=d;b=q}}taim=b?lead(p,b):Math.atan2(w.y-p.y,w.x-p.x)}
+function touchAim(p,s){mx=s.x;my=s.y;const w=wpt();let b=null,bd=s.aim?70:95;for(const q of W.players){if(!q.alive||q.i===p.i||tm(q.i)===tm(p.i))continue;const d=Math.hypot(q.x-w.x,q.y-w.y);if(d<bd){bd=d;b=q}}s.on=!!b;const a=b?lead(p,b):arcTo(p,w.x,w.y);
+ if(!s.aim)return taim=a;let d=a-taim;d=Math.atan2(Math.sin(d),Math.cos(d));taim+=d*(Math.abs(d)>.6?1:.45)}
+// the flat way to throw a shot so it comes down on a spot. Too far away: as far as it goes
+function arcTo(p,x,y){const s=p.s,v=s.bspd,G=s.bgrav,dx=x-p.x,dy=y-p.y,D=Math.abs(dx);if(G<1||D<12)return Math.atan2(dy,dx);const k=G*D*D/(2*v*v),q=D*D-4*k*(k-dy);const u=q>=0?(D-Math.sqrt(q))/(2*k):D/(2*k);return Math.atan2(-u*D,dx)}
 const KM={KeyA:L,ArrowLeft:L,KeyD:R,ArrowRight:R,KeyW:J,ArrowUp:J,Space:J,ShiftLeft:B,ShiftRight:B,KeyE:B};
 addEventListener('keydown',e=>{audio();if(e.target.tagName==='INPUT')return;usedTouch=false;if(e.code==='Tab'){e.preventDefault();if(M&&M.ph!=='lobby')sheetOn=true;return}if(e.code==='KeyM')soundNext();if(e.code==='KeyF'&&!e.repeat)toggleFull();const k=KM[e.code];
  if(M&&focus()){if(k===L||k===R){setHover((hover+(k===R?1:hover<0?5:4))%5)}else if(/^Digit[1-5]$/.test(e.code)){const n=+e.code[5]-1;n===hover?take():setHover(n)}else if((e.code==='Enter'||e.code==='Space')&&!e.repeat)take();return}
@@ -188,23 +193,32 @@ const th={},on=(n,f)=>cv.addEventListener(n,e=>{e.preventDefault();usedTouch=tru
 let lefty=false;try{lefty=localStorage.getItem('ag-left')==='1'}catch{}let safe={l:0,r:0,b:0};const readSafe=()=>{const s=getComputedStyle($('safe'));safe={l:parseFloat(s.paddingLeft)||0,r:parseFloat(s.paddingRight)||0,b:parseFloat(s.paddingBottom)||0}};readSafe();addEventListener('resize',readSafe);
 const TRAIL=24,DEAD=7,rest_={x:null,y:null};let stickA=0;const pads=()=>{const w=cv.clientWidth,q=cv.clientHeight,b=q-Math.max(safe.b+6,14);const m=x=>lefty?w-x:x,l=lefty?safe.r:safe.l,e=lefty?safe.l:safe.r;return{mv:[clamp(rest_.x??m(l+112),60,w-60),clamp(rest_.y??b-88,90,q-52),42],jp:[m(w-e-62),b-48,36],bl:[m(w-e-154),b-40,30]}};
 const buzz=n=>{try{navigator.vibrate?.(n)}catch{}};
-function held(){let k=0,f=0;for(const i in th){const s=th[i];if(s.b==='jp')k|=J;if(s.left)k|=s.d;if(s.fire)f=F}keys=k;md=f}
+// a tap shoots at once where you touched. Hold and you only aim, along the dots; let go to shoot, or slide back onto yourself to call it off
+let shotT=0,ftWas=0;const HOLD=150,nearMe=s=>{const p=W&&P(W,me);if(!p)return false;mx=s.x;my=s.y;const w=wpt();return Math.hypot(w.x-p.x,w.y-p.y)<46*p.sc},aiming=s=>s.fire&&(s.aim||(s.aim=performance.now()-s.t>HOLD||Math.hypot(s.x-s.x0,s.y-s.y0)>14)),
+ loose_=s=>{const p=W&&P(W,me);if(!p||!p.alive||aiming(s)&&(s.off=nearMe(s)))return;touchAim(p,s);latch|=F;shotT=.5;buzz(6)};
+// a shot let go a moment too early waits for the gun
+function trigger(){if(!usedTouch)return;const p=P(W,me);if(!p||!p.alive||W.frozen){shotT=0;md&=~F;return}if(p.ft>ftWas+.004)shotT=0;ftWas=p.ft;if(shotT>0){shotT-=DT;md|=F}else md&=~F}
+function held(){let k=0;for(const i in th){const s=th[i];if(s.b==='jp')k|=J;if(s.left)k|=s.d}keys=k}
 on('touchstart',c=>{const x=c.clientX,y=c.clientY;if(!M)return;if(!inFight())return stageTap(x,y,true);if(sheetOn){if(!tapHot(x,y)){sheetOn=false;tapped=null}return}const p=pads(),hit=k=>Math.hypot(x-p[k][0],y-p[k][1])<p[k][2]*1.45;
  if(hit('jp')){th[c.identifier]={b:'jp'};latch|=J;buzz(8)}else if(hit('bl')){th[c.identifier]={b:'bl'};latch|=B;buzz(12)}
- else if((lefty?cv.clientWidth-x:x)<cv.clientWidth*.44&&y>cv.clientHeight*.2&&!Object.values(th).some(s=>s.left))th[c.identifier]={bx:x,by:y,x,y,left:1,d:0}
- else{const s=th[c.identifier]={x,y,fire:1},me_=W&&P(W,me);if(me_)touchAim(me_,s);latch|=F}held()});
+ else if((lefty?cv.clientWidth-x:x)<cv.clientWidth*.34&&y>cv.clientHeight*.42&&!Object.values(th).some(s=>s.left))th[c.identifier]={bx:x,by:y,x,y,x0:x,y0:y,t:performance.now(),left:1,d:0}
+ else{for(const k in th)if(th[k].fire)delete th[k];const s=th[c.identifier]={x,y,x0:x,y0:y,t:performance.now(),fire:1},me_=W&&P(W,me);if(me_)touchAim(me_,s)}held()});
 on('touchmove',c=>{const s=th[c.identifier];if(!s||s.b)return;s.x=c.clientX;s.y=c.clientY;if(s.left){s.bx=clamp(s.bx,s.x-TRAIL,s.x+TRAIL);const dx=s.x-s.bx,dy=s.y-s.by;s.d=dx>DEAD?R:dx<-DEAD?L:0;s.by=clamp(s.by,s.y-TRAIL-8,s.y+TRAIL)}held()});
-const lift=c=>{const s=th[c.identifier];if(!s)return;if(s.left){rest_.x=s.bx;rest_.y=s.by}delete th[c.identifier];held()};on('touchend',lift);on('touchcancel',lift);
+const lift=c=>{const s=th[c.identifier];if(!s)return;if(s.left){rest_.x=s.bx;rest_.y=s.by}delete th[c.identifier];held();return s};on('touchend',c=>{const s=lift(c);if(!s||!inFight())return;s.x=c.clientX;s.y=c.clientY;if(s.fire)loose_(s);
+ // a quick tap on a rival who stands behind the stick is a shot too
+ else if(s.left&&performance.now()-s.t<200&&Math.hypot(s.x-s.x0,s.y-s.y0)<8){const p=W&&P(W,me);if(p){const was=taim;touchAim(p,s);if(s.on)loose_({...s,fire:1});else taim=was}}});on('touchcancel',lift);
 function thumbs(){if(!usedTouch)return;const d=cv.width/cv.clientWidth,p=pads(),me_=P(W,me);if(!me_||!me_.alive)return;g.setTransform(d,0,0,d,0,0);g.strokeStyle=g.fillStyle='#e6d8c0';g.lineWidth=1.2;let L_=null,A_=null,on={};for(const k in th){const s=th[k];if(s.b)on[s.b]=1;else if(s.left)L_=s;else A_=s}
  const ring=(x,y,q,a)=>{g.globalAlpha=a;g.beginPath();g.arc(x,y,q,0,T);g.stroke()},dot=(x,y,q,a)=>{g.globalAlpha=a;g.beginPath();g.arc(x,y,q,0,T);g.fill()};
  // the ring is where the stick is, the big dot is your thumb, the side dots light up with the way you go
  stickA+=((L_?1:0)-stickA)*.2;{const x=L_?L_.bx:p.mv[0],y=L_?L_.by:p.mv[1],q=p.mv[2];ring(x,y,q,.14+.24*stickA);for(const s of[-1,1])dot(x+s*(q+11),y,L_&&L_.d===(s>0?R:L)?4.5:2.4,L_&&L_.d===(s>0?R:L)?.9:.22+.15*stickA);dot(L_?clamp(L_.x,x-TRAIL,x+TRAIL):x,L_?clamp(L_.y,y-TRAIL,y+TRAIL):y,15,L_?.62:.16)}
-if(A_)ring(A_.x,A_.y,34,.4);
+if(A_&&aiming(A_))ring(A_.x,A_.y,34,nearMe(A_)?.16:.5);
  for(const k of['jp','bl']){const[x,y,q]=p[k],cd=k==='bl'&&me_.bc>0;ring(x,y,q,on[k]?.8:cd?.14:.34);if(cd){g.globalAlpha=.8;g.beginPath();g.arc(x,y,q,-1.57,-1.57+T*(1-me_.bc/me_.s.bcd));g.stroke()}if(on[k]){g.globalAlpha=.16;g.beginPath();g.arc(x,y,q,0,T);g.fill()}
   g.globalAlpha=cd?.25:.75;g.beginPath();if(k==='jp'){g.moveTo(x-8,y+4);g.lineTo(x,y-5);g.lineTo(x+8,y+4)}else{g.moveTo(x,y-9);g.lineTo(x+8,y-5);g.lineTo(x+8,y+2);g.quadraticCurveTo(x+6,y+8,x,y+11);g.quadraticCurveTo(x-6,y+8,x-8,y+2);g.lineTo(x-8,y-5);g.closePath()}g.stroke()}
- if(!hintDone){g.globalAlpha=.85;const n=(s,k,o)=>text(s,p[k][0],p[k][1]+o,12,'#e6d8c0');n('Move','mv',-56);text('Touch to shoot',cv.clientWidth*(lefty?.32:.68),cv.clientHeight*.3,12,'#e6d8c0');n('Jump','jp',-48);n('Block','bl',-42)}g.globalAlpha=1}
-// the path a shot will take, only while the aim thumb is down
-function sight(){if(!usedTouch||!Object.values(th).some(s=>s.fire))return;const p=P(W,me);if(!p||!p.alive)return;const a=aim(p),s=p.s;g.fillStyle=col(me);for(let i=2;i<13;i++){const m=i*.034*1050/s.bspd,x=p.x+Math.cos(a)*s.bspd*m,y=p.y+Math.sin(a)*s.bspd*m+.5*s.bgrav*m*m;if(W.rects.some(q=>live(q)&&x>q.x&&x<q.x+q.w&&y>q.y&&y<q.y+q.h))break;g.globalAlpha=.75*(1-i/14);g.beginPath();g.arc(x,y,3,0,T);g.fill()}g.globalAlpha=1}
+ if(!hintDone){g.globalAlpha=.85;const n=(s,k,o)=>text(s,p[k][0],p[k][1]+o,12,'#e6d8c0');n('Move','mv',-56);text('Tap to shoot, hold to aim',cv.clientWidth*(lefty?.32:.68),cv.clientHeight*.3,12,'#e6d8c0');n('Jump','jp',-48);n('Block','bl',-42)}g.globalAlpha=1}
+// the path a shot will take while you hold to aim, up to the wall it meets, with a ring where it lands
+function sight(){if(!usedTouch)return;const h=Object.values(th).find(s=>s.fire);if(!h||!aiming(h)||nearMe(h))return;const p=P(W,me);if(!p||!p.alive)return;const a=aim(p),s=p.s,vx=Math.cos(a)*s.bspd,vy=Math.sin(a)*s.bspd;let x=p.x+Math.cos(a)*30*p.sc,y=p.y+Math.sin(a)*30*p.sc-2,m=0,n=0,end=0,gap=(t*60)%30;g.fillStyle=g.strokeStyle=mix(col(me),'#fff3d6',.35);
+ for(let i=0;i<260&&!end;i++){m+=.005;const X=p.x+Math.cos(a)*30*p.sc+vx*m,Y=p.y+Math.sin(a)*30*p.sc-2+vy*m+.5*s.bgrav*m*m;gap+=Math.hypot(X-x,Y-y);x=X;y=Y;if(x<0||x>VW||y>W.water)break;if(W.rects.some(q=>live(q)&&q.t!=='hot'&&x>q.x&&x<q.x+q.w&&y>q.y&&y<q.y+q.h))end=1;else if(W.players.some(q=>q.alive&&q.i!==me&&Math.abs(x-q.x)<q.w/2+4&&Math.abs(y-q.y)<q.h/2+4))end=2;else if(gap>=30){gap-=30;n++;g.globalAlpha=Math.max(.2,.95-n*.026);g.beginPath();g.arc(x,y,Math.max(3,5.6-n*.09),0,T);g.fill()}}
+ if(end){g.globalAlpha=end===2?1:.7;g.lineWidth=end===2?4:3;g.beginPath();g.arc(x,y,end===2?15:9,0,T);g.stroke()}g.globalAlpha=1}
 // a bar on the screen edge for rivals out of view
 function edges(vw,vh){for(const p of W.players){if(!p.alive||p.i===me)continue;const l=cam.x-vw/2,q=cam.y-vh/2;if(p.x>l-10&&p.x<l+vw+10&&p.y>q-10&&p.y<q+vh+10)continue;const x=clamp(p.x,l+12,l+vw-12),y=clamp(p.y,q+12,q+vh-12),sd=p.x<l||p.x>l+vw;g.fillStyle=col(p.i);g.fillRect(x-(sd?2:17),y-(sd?17:2),sd?4:34,sd?34:4)}}
 // only a device that stays under 40 frames a second steps down, and never far enough to look soft
@@ -214,8 +228,8 @@ let last=performance.now(),acc=0;
 function attract(){teams=false;const pk=['cold','split','seek','prickle'];W={mi:0,t:0,rects:[{x:-2500,y:SY,w:6600,h:6000,t:'solid'}],bullets:[],zones:[],water:9999,over:0,ev:[],players:[0,1,2,3].map(i=>{const s=statsOf([pk[i]]),sc=.95,h=54*sc;const p={i,x:500+i*200,y:SY-h/2,vx:0,vy:0,aim:0,s,sc,w:46*sc,h,hp:s.hp,ammo:3,re:0,bt:0,bc:0,slow:0,burnT:0,alive:true,calm:true,gr:{},cnt:{[pk[i]]:1},parts:[]};p.v=soft(p);return p})};clearFx();cam.x=800;cam.y=450;cam.z=1}
 function one(){t+=DT;const sl=W&&W.over>0&&W.over<.75?.28:1;
  if(role==='menu'){for(const p of W.players){p.aim=(p.i<2?0:Math.PI)+(p.i<2?1:-1)*(Math.sin(t*.45+p.i*1.7)*.6-.25);for(let i=0;i<2;i++)softStep(W,p,DT/2)}fxStep(W,DT);return}
- if(role==='host'){if(inFight()){const p=P(W,me);if(p){p.k=keys|md;p.latch|=latch;p.aim=aim(p)}latch=0;if(guests.size)feed(DT);step(W,DT*sl);if(guests.size)felt();for(const e of W.ev){if(guests.size)outEv.push(e);try{fx(e)}catch(x){recover(x)}}W.ev=[];++frameN;if(guests.size)snapOut(frameN%2===0)}flow(DT)}
- else{if(inFight()&&W)guestStep(DT*sl);if(M&&M.T>0)M.T-=DT}
+ if(role==='host'){if(inFight()){trigger();const p=P(W,me);if(p){p.k=keys|md;p.latch|=latch;p.aim=aim(p)}latch=0;if(guests.size)feed(DT);step(W,DT*sl);if(guests.size)felt();for(const e of W.ev){if(guests.size)outEv.push(e);try{fx(e)}catch(x){recover(x)}}W.ev=[];++frameN;if(guests.size)snapOut(frameN%2===0)}flow(DT)}
+ else{if(inFight()&&W){trigger();guestStep(DT*sl)};if(M&&M.T>0)M.T-=DT}
  if(inFight()&&W){for(const p of W.players)for(let i=0;i<2;i++)softStep(W,p,DT*sl/2);fxStep(W,DT*sl)}else if(S&&M){stageStep(DT);fxStep(S,DT)}else latch=0}
 // frame times wobble a little even when the screen does not, so this follows the screen's real rhythm
 let est=1/60,drift=0;function steady(d){if(d<=0||d>.05){drift=0;return Math.min(.3,Math.max(0,d))}if(Math.abs(d-est)<est*.45){est+=(d-est)*.03;drift+=d-est;const c=drift*.08;drift-=c;return est+c}est+=(d-est)*.04;return d}

@@ -64,11 +64,15 @@ room(['#93795a',[[120,1110,480,240],[660,900,180,60],[330,810,150,60],[0,UP,120,
 {bait:(W,q)=>q.dark<=0?[lampAt(q).x,lampAt(q).y]:0,init:()=>({dark:0,x:1200,y:560,a:0,v:0}),tick(W,q,dt){q.v+=(-q.a*9-q.v*.5)*dt;q.a+=q.v*dt;if(q.dark>0)q.dark-=dt},
  step(W,q,dt,em){const o=lampAt(q);for(const b of W.bullets)if(!b.lh&&Math.hypot(b.x-o.x,b.y-o.y)<62+b.r){b.lh=1;q.v+=clamp(b.vx/500,-3,3);if(q.dark<=0){q.dark=5.5;em('Q','dark',Math.round(o.x),Math.round(o.y),b.o)}}},
  out:q=>[q.a,q.v,q.dark],in(q,l){swingIn(q,l,['a','v']);q.dark=l[2]}});
-// Quarry: a wrecking ball. Shoot it to send it at someone. It breaks blocks too
+// Quarry: a wrecking ball to ride. Stand on top and hold left or right to swing it, jump to get off. Or shoot it along. It hurts nobody but breaks blocks
 room(['#94664a',[[0,930,330,420],[420,1110,390,240],[480,810,180,60]],[[960,1170,480,180]],[[150,870],[640,1050]]],
-{bait:(W,q)=>[ballAt(q).x,ballAt(q).y],init:()=>({a:1.05,v:0,L:790,o:-1,cd:0}),tick(W,q,dt){q.v+=-Math.sin(q.a)*3.1*dt;q.v*=1-.035*dt;if(Math.abs(q.v)<.05&&Math.abs(q.a)<.12)q.v=.9;q.a=q.a+clamp(q.v,-3.2,3.2)*dt;if(Math.abs(q.a)>=1.35){q.a=clamp(q.a,-1.35,1.35);q.v*=-.6}},
- feel(W,q,p,dt,em){const o=ballAt(q),n=Math.hypot(p.x-o.x,p.y-o.y)||1,R_=92+p.w*.5;if(n>=R_)return;const nx=(p.x-o.x)/n,ny=(p.y-o.y)/n,sp=q.v*q.L,vx=Math.cos(q.a)*sp;p.x=clamp(o.x+nx*(R_+1),p.w/2+18,VW-18-p.w/2);if(p.bq>W.t||Math.abs(sp)<260)return;p.bq=W.t+.6;if(em)hurt(W,p,clamp(Math.abs(sp)/22,8,55),q.o,em);p.vx=vx*1.1+nx*300;p.vy=-Math.sin(q.a)*sp*.4-420;p.gr=null;em&&em('Q','slam',Math.round(p.x),Math.round(p.y),p.i)},
- step(W,q,dt,em){const o=ballAt(q);q.cd-=dt;for(const b of W.bullets)if(!b.lh&&Math.hypot(b.x-o.x,b.y-o.y)<92+b.r){b.lh=1;q.v+=clamp((b.vx*Math.cos(q.a)-b.vy*Math.sin(q.a))*b.d/900/46*.75,-1.6,1.6);q.o=b.o;kill(b,em)}
+{bait:(W,q)=>[ballAt(q).x,ballAt(q).y],init:W=>({a:1.05,v:0,L:790,cd:0,r:qRect(W,1140,848,120,26,{t:'move'})}),
+ tick(W,q,dt){q.v+=-Math.sin(q.a)*3.1*dt;q.v*=1-.035*dt;if(Math.abs(q.v)<.05&&Math.abs(q.a)<.12)q.v=.6;q.a=q.a+clamp(q.v,-2.4,2.4)*dt;if(Math.abs(q.a)>=1.25){q.a=clamp(q.a,-1.25,1.25);q.v*=-.6}const o=ballAt(q);q.r.ox=o.x-60;q.r.oy=o.y-92},
+ // riders are carried by the flat top; anyone else is only nudged aside
+ feel(W,q,p,dt){const o=ballAt(q);if(p.gr===q.r){const d=p.x-q.r.x-60;if(Math.abs(d)>44){p.x=q.r.x+60+Math.sign(d)*44;if(p.vx*d>0)p.vx=0}return}const dx=p.x-o.x,dy=p.y-o.y,n=Math.hypot(dx,dy)||1,R_=90+p.w*.45;if(n>=R_||dy<-70&&Math.abs(dx)<70)return;const nx=dx/n,ny=dy/n,vx=Math.cos(q.a)*q.v*q.L;p.x=clamp(o.x+nx*(R_+1),p.w/2+18,VW-18-p.w/2);if(vx*nx>0&&p.vx*Math.sign(vx)<Math.abs(vx)*.6)p.vx=clamp(vx*.6,-620,620);if(ny>.5&&p.vy<0)p.vy=0},
+ hit(W,q,r,d,em,b){if(b)q.v+=clamp((b.vx*Math.cos(q.a)-b.vy*Math.sin(q.a))*b.d/900/46*.75,-1.6,1.6)},
+ step(W,q,dt,em){const o=ballAt(q);q.cd-=dt;for(const p of W.players)if(p.alive&&p.gr===q.r)q.v+=((p.k&R?1:0)-(p.k&L?1:0))*1.3*dt;
+  for(const b of W.bullets)if(!b.lh&&Math.hypot(b.x-o.x,b.y-o.y)<92+b.r){b.lh=1;q.v+=clamp((b.vx*Math.cos(q.a)-b.vy*Math.sin(q.a))*b.d/900/46*.75,-1.6,1.6);kill(b,em)}
   if(q.cd<0)for(const r of W.rects)if(live(r)&&(r.br||r.hung)&&Math.hypot(clamp(o.x,r.x,r.x+r.w)-o.x,clamp(o.y,r.y,r.y+r.h)-o.y)<96){q.cd=.1;if(r.rope)hurtRope(W,r,o.x<r.x+r.w/2?0:1,300,em,r.y-60);else hitCrate(W,r,400,em,o.x);q.v*=.8}},
  out:q=>[q.a,q.v],in(q,l){swingIn(q,l,['a','v'])}});
 // Vault: giant scales. Weight or shots push one side down and the other rises

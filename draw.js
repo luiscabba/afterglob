@@ -265,7 +265,7 @@ function drawWorld(W,xf,o={}){XW=W;const show=o.show||(()=>1),st=o.noEdge,vw=cv.
  for(const b of bolts){const k=b.l/b.m;for(let i=0;i<=b.n;i++){const u=i/b.n,s=Math.sin(u*Math.PI);if(b.ln){const e=1-k;disc(lerp(b.a[0],b.b[0],lerp(u,.5,e)),lerp(b.a[1],b.b[1],lerp(u,.5,e)),6.5*k,b.c);continue}disc(lerp(b.a[0],b.b[0],u)+Math.sin(i*4+t*30)*9*s,lerp(b.a[1],b.b[1],u)+Math.cos(i*5+t*30)*9*s,(4+5*s)*k,b.c)}}
  if(!st){const y=W.water,rise=W.t>35.5&&W.t!==undefined,wv=x=>y+Math.sin(x*.014+t*.7)*4+Math.sin(x*.05)*1.5,L_=cam.x-vw/2-40,R_=cam.x+vw/2+40;if(y<cam.y+vh/2+60){g.beginPath();g.moveTo(L_,3200);for(let x=L_;x<=R_;x+=30)g.lineTo(x,wv(x));g.lineTo(R_,3200);g.fillStyle=mix(CP[1],INK,.6);g.fill();g.strokeStyle=rise?mix(CP[2],'#ffffff',.25+.25*Math.sin(t*7)):CP[2];g.lineWidth=rise?6:4;g.beginPath();for(let x=L_;x<=R_;x+=30)g.lineTo(x,wv(x));g.stroke()}}
  finish()}
-const SIDES=[{x:-3000,y:-1200,w:3018,h:4400,e:1},{x:VW-18,y:-1200,w:3018,h:4400,e:1}];
+const SIDES=[{x:-3000,y:-1200,w:3018,h:4400,e:1},{x:2400-18,y:-1200,w:3018,h:4400,e:1}];
 // pools, slime, mines and helpers: dots again, in the colour of what they do or of whoever left them
 function left(z){if(!seen(z.x,z.y,z.r+90))return;const c=col(z.o||0),a=clamp(z.l*2,0,1);
  if(z.k<2){const H=z.k?HEAT.seek:HEAT.ember,n=Math.max(3,Math.round(z.r/13));halo(H[4],z.x,z.y,z.r*1.5,.7*a);for(let i=0;i<n;i++){const u=(i+.5)/n*2-1,q=(8+3*Math.sin(t*4+i*2))*Math.sqrt(1-u*u*.7)*a;disc(z.x+u*z.r*.92,z.y-1,q,H[2]);disc(z.x+u*z.r*.92,z.y+1,q*.5,H[1])}for(let i=0;i<4;i++){const u=((t*.8+i*.27+z.x*.01)%1+1)%1;disc(z.x+Math.sin(i*5.1+z.x)*z.r*.7,z.y-6-u*46,5*(1-u)*a,H[1])}return}

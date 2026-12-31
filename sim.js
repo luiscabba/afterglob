@@ -1,6 +1,6 @@
 'use strict';
 // World and rules. The host runs this in full; guests reuse movePlayer to predict themselves.
-const VW=2400,VH=1350,UW=1600,UH=900,L=1,R=2,J=4,F=16,B=32,DT=1/60;
+let VW=2400,VH=1350;const UW=1600,UH=900,L=1,R=2,J=4,F=16,B=32,DT=1/60;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 // Arenas. Rules for every one: a single idea; built on a 30 unit grid; everything stands on the ground,
 // hangs from above or grows out of a wall, and only lifts move; no starting spot sees another;
@@ -31,13 +31,16 @@ const UP=-400,MAPS=[
 ['#c98a6a',[[0,1050,450,300],[450,840,90,510],[0,630,270,60],[600,UP,120,1000]],[[690,870,1020,60],[540,1200,1320,150],[1140,660,120,210],[1080,UP,240,760]],[[150,990],[850,810]]],
 // Basin: easy to slide into the pool, and everyone on the rim can see you there
 ['#9cc4c0',[[0,900,540,450],[540,1050,180,300],[690,690,180,60],[360,UP,90,1020]],[[720,1230,960,120],[1110,1020,180,210],[1050,960,300,60],[1140,UP,120,1270]],[[240,840],[840,1170]]],
-// Low roof: no long arcs in here, only corners
-['#8f86a8',[[0,930,390,420],[300,810,90,120],[390,1080,270,270],[0,UP,660,880],[540,750,240,60]],[[780,1110,840,240],[1080,840,240,270],[660,UP,1080,740]],[[150,870],[540,1020]]],
+// Crypt: stone islands under a stepped vault. The tomb in the middle is the only safe cover
+['#8f86a8',[[0,930,270,420],[390,960,150,390],[630,720,180,60],[750,1170,150,180],[0,UP,240,820],[240,UP,240,640]],[[1110,840,180,510]],[[135,870],[825,1110]]],
 // Open sky: nothing above you, long gaps below, and one chimney each
 ['#5f86ff',[[130,1020,290,330],[420,840,300,510],[510,630,90,210]],[[900,960,600,390],[1110,720,180,240]],[[230,960],[660,780]]],
 ];
 // rooms with no walls at the sides. Past the edge you are hurt and thrown back in, unless you block: then it only throws you
 const OPEN=new Set([13,15,22,26]);
+// some rooms have a wide version, used only when three or four play. Same scale, a quarter more room each way
+const BIG={13:{w:3000,h:1690,m:[0,[[150,1290,270,400],[600,1080,240,610],[660,900,90,180],[990,1350,150,340],[1050,870,180,60]],[[1380,1200,240,490],[1440,960,120,240]],[[285,1230],[795,1020]]]}};
+const fit=W=>{const b=W&&W.big;VW=b?b.w:2400;VH=b?b.h:1350};
 const count=ids=>{const c={};for(const i of ids)c[i]=(c[i]||0)+1;return c};
 // all 24 ways four players can fill the four starting spots (0 and 2 are on the left, 1 and 3 on the right)
 const PERMS=(()=>{const o=[],go=(a,l)=>l.length?l.forEach((x,i)=>go([...a,x],l.filter((_,j)=>j!==i))):o.push(a);go([],[0,1,2,3]);return o})();
@@ -58,13 +61,13 @@ const topsOf=(a,rects)=>{let sp=[[a.x,a.x+a.w]];for(const b of rects)if(b!==a&&b
 // everything solid right now, with unbroken blocks as one piece. Worked out again only when something breaks
 function solids(W){if(W.sol&&W.solv===W.dv)return W.sol;W.solv=W.dv;const o=[],full=[];for(const r of W.rects)if(r.par&&r.dead)r.par.whole=false;for(const r of W.rects){if(r.dead)continue;const q=r.par&&r.par.whole?r.par:r;if(!o.includes(q))o.push(q)}for(const r of o)if(r.t==='solid'||r.t==='pad')r.tops=topsOf(r,o);return W.sol=o}
 const same=(r,q)=>r===q||!!(q&&r.par&&r.par===q.par);
-function newWorld(mi,seats,teams,rot=0){const m=MAPS[mi],mk=a=>({x:a[0],y:a[1],w:a[2],h:a[3],ox:a[0],oy:a[1],t:a[4]||'solid',ax:a[5]||0,ay:a[6]||0,per:a[7]||1,keep:a[8],dx:0,dy:0,hp:70});
+function newWorld(mi,seats,teams,rot=0){const big=seats.filter(Boolean).length>2?BIG[mi]:0;fit({big});const m=big?big.m:MAPS[mi],mk=a=>({x:a[0],y:a[1],w:a[2],h:a[3],ox:a[0],oy:a[1],t:a[4]||'solid',ax:a[5]||0,ay:a[6]||0,per:a[7]||1,keep:a[8],dx:0,dy:0,hp:70});
  const rects=[];for(const a of m[1]){rects.push(mk(a));const b=a.slice();b[0]=VW-a[0]-a[2];if(b[5])b[5]=-b[5];rects.push(mk(b))}for(const a of m[2])rects.push(mk(a));
  bricks(rects);
  // ledges on ropes can be shot down. They are whole again next round
  for(const r of rects)if(r.t==='solid'&&r.y>300&&r.h<=60&&!r.par&&!rects.some(q=>q!==r&&(Math.abs(q.x+q.w-r.x)<2||Math.abs(r.x+r.w-q.x)<2||q.x<r.x+r.w&&q.x+q.w>r.x)&&q.y<=r.y&&q.y+q.h>=r.y)&&!rects.some(q=>q!==r&&q.x<r.x+r.w&&q.x+q.w>r.x&&Math.abs(q.y-r.y-r.h)<2))r.hung=true;for(const r of rects)if(r.t==='move')r.ax?r.hung=true:r.rail=true;for(const r of rects)if(r.hung)r.rope=[110,110];
  const sp=[m[3][0],[VW-m[3][0][0],m[3][0][1]],m[3][1],[VW-m[3][1][0],m[3][1][1]]],order=PERMS[(rot|0)%24]||PERMS[0];
- const W={mi,open:OPEN.has(mi),dv:0,t:0,rects,sp,bullets:[],players:[],zones:[],water:VH-20,ts:1,ev:[],nid:1,teams,frozen:true};
+ const W={mi,big,open:OPEN.has(mi),dv:0,t:0,rects,sp,bullets:[],players:[],zones:[],water:VH-20,ts:1,ev:[],nid:1,teams,frozen:true};
  seats.forEach((s,i)=>{if(!s)return;const st=statsOf(s.parts),q=sp[order[i]],sc=Math.min(2.5,st.size*clamp(1+(st.hp-100)*.0009,.9,1.5));
   W.players.push({i,x:q[0],y:q[1],vx:0,vy:0,aim:q[0]<VW/2?0:Math.PI,w:46*sc,h:54*sc,sc,s:st,hp:st.hp,ammo:st.ammo,re:0,ft:0,idle:0,bt:0,bc:0,gr:null,coy:0,jb:0,aj:st.jumps,wall:0,wt:0,slow:0,burn:0,burnT:0,burnBy:-1,dmgT:9,rev:st.revive,alive:true,k:0,pk:0,latch:0,seq:0,bot:s.bot,ai:{e:0,d:1,t:0,seen:new Set()},v:null,parts:s.parts,cnt:count(s.parts),full:true,combo:0,wu:0,et:0,en:0,tc:0,oc:{}})});
  if(typeof QK!=='undefined'&&(W.qk=QK[mi]))W.q=W.qk.init(W);return W}
@@ -145,7 +148,7 @@ function doBlock(W,p,em,again){const s=p.s;if(p.lag>.03&&p.lh&&W.t-p.lh[0]<p.lag
  if(s.blink){for(let d=240+60*s.blink;d>30;d-=15){const g={x:p.x+Math.cos(p.aim)*d,y:p.y+Math.sin(p.aim)*d,w:p.w,h:p.h};if(g.x<50||g.x>VW-50||g.y<30||g.y>W.water-30||W.rects.some(r=>live(r)&&over(g,r)))continue;em('t',Math.round(p.x),Math.round(p.y),Math.round(g.x),Math.round(g.y),p.i);p.x=g.x;p.y=g.y;p.vy=Math.min(p.vy,0);break}}}
 const orbAt=(W,p,k)=>{const a=W.t*2.7+k/p.s.orb*Math.PI*2,R=62+22*p.sc;return{x:p.x+Math.cos(a)*R,y:p.y+Math.sin(a)*R*(p.calm?.3:.8)}};
 function step(W,dt){const em=(...a)=>W.ev.push(a);W.t+=dt;moveRects(W,W.t);
- if(!W.frozen&&W.t>38&&!(W.over>0))W.water=Math.max(-300,W.water-30*dt);
+ if(!W.frozen&&W.t>38&&!(W.over>0))W.water=Math.max(-300,W.water-30*VH/1350*dt);
  for(const p of W.players){if(!p.alive)continue;const s=p.s;
   if(p.bot)bot(W,p,dt);const raw=p.k;p.k=W.frozen?0:p.k|p.latch;p.latch=0;
   if(!W.frozen){const rg=s.rage&&p.hp<s.hp*.5?1+.5*s.rage:1;

@@ -65,7 +65,7 @@ room(['#93795a',[[120,1110,480,240],[660,900,180,60],[330,810,150,60],[0,UP,120,
  step(W,q,dt,em){const o=lampAt(q);for(const b of W.bullets)if(!b.lh&&Math.hypot(b.x-o.x,b.y-o.y)<62+b.r){b.lh=1;q.v+=clamp(b.vx/500,-3,3);if(q.dark<=0){q.dark=5.5;em('Q','dark',Math.round(o.x),Math.round(o.y),b.o)}}},
  out:q=>[q.a,q.v,q.dark],in(q,l){swingIn(q,l,['a','v']);q.dark=l[2]}});
 // Quarry: a wrecking ball to ride. Stand on top and hold left or right to swing it, jump to get off. Or shoot it along. It hurts nobody but breaks blocks
-room(['#94664a',[[0,930,330,420],[420,1110,390,240],[480,810,180,60]],[[960,1170,480,180]],[[150,870],[640,1050]]],
+room(['#94664a',[[150,930,180,420],[420,1110,390,240],[480,810,180,60]],[[960,1170,480,180]],[[240,870],[640,1050]]],
 {bait:(W,q)=>[ballAt(q).x,ballAt(q).y],init:W=>({a:1.05,v:0,L:790,cd:0,r:qRect(W,1140,848,120,26,{t:'move'})}),
  tick(W,q,dt){q.v+=-Math.sin(q.a)*3.1*dt;q.v*=1-.035*dt;if(Math.abs(q.v)<.05&&Math.abs(q.a)<.12)q.v=.6;q.a=q.a+clamp(q.v,-2.4,2.4)*dt;if(Math.abs(q.a)>=1.25){q.a=clamp(q.a,-1.25,1.25);q.v*=-.6}const o=ballAt(q);q.r.ox=o.x-60;q.r.oy=o.y-92},
  // riders are carried by the flat top; anyone else is only nudged aside
@@ -110,7 +110,7 @@ room(['#a8c88a',[[0,1020,300,330],[270,570,210,60],[840,780,210,60]],[[840,1110,
 {init:()=>({k:[1,0]}),tick(W,q,dt){const on=W.t%7<3.5?0:1;for(const i of[0,1])q.k[i]+=((i===on?1:0)-q.k[i])*Math.min(1,dt*3)},
  feel(W,q,p,dt){lift(q,p,3900,dt);p.vy=Math.max(p.vy,-1500);for(const i of[0,1])if(Math.abs(p.x-X[i])<190){if(q.k[i]>.5&&p.vy<-900)p.vy=-900;if(p.y>1240&&p.vy>0)p.vy*=1-6*dt}},step(W,q,dt){for(const b of W.bullets)if(!b.st)lift(q,b,3400,dt)}})}
 // Night Train: tunnels sweep the roofs. Get inside before one comes
-room(['#8f86a8',[[60,1170,780,180],[180,870,540,60],[390,930,120,240]],[[930,1170,540,180],[960,870,480,60],[1140,930,120,240]],[[240,1110],[690,1110]]],
+room(['#8f86a8',[[78,1170,762,180],[180,870,540,60],[390,930,120,240]],[[930,1170,540,180],[960,870,480,60],[1140,930,120,240]],[[240,1110],[690,1110]]],
 {init:()=>({}),feel(W,q,p,dt,em){if(p.y-p.h/2>TUN.y||!tunnel(p.x,W.t))return;if(!(p.tn>W.t)){p.tn=W.t+2.6;p.vx-=700;if(em){hurt(W,p,24,-1,em);em('Q','slam',Math.round(p.x),Math.round(p.y),p.i)}}if(p.gr&&thin(p.gr)){p.thru=p.gr;p.gr=null;p.coy=0;p.y+=4}p.vy=Math.max(p.vy,900)},
  step(W,q,dt,em){for(const b of W.bullets)if(b.y<TUN.y&&tunnel(b.x,W.t))kill(b,em)}});
 // Ice House: slippery floors, and ice that shots melt away. Fire melts it three times as fast
@@ -134,7 +134,7 @@ room(['#93795a',[[0,900,330,450],[360,1080,210,270],[240,UP,120,860]],[[690,1170
  hit(W,q,r,d,em,b,x,y){const n=b?(b.mn=(b.mn||0)+1):0;r.hp-=b?b.r<5.6?.25:1:3;const c=b?b.o:-1;if(r.hp<=0){r.dead=true;W.dv++;em('Q','shatter',Math.round(r.x+r.w/2),Math.round(r.y+r.h/2),c);return false}em('Q','mirror',Math.round(x),Math.round(y),c);return!!b&&n<9},
  out:q=>q.b.map(r=>r.hp),in(q,l,W){q.b.forEach((r,i)=>{r.hp=l[i];if(r.hp<=0&&!r.dead){r.dead=true;W.dv++}})}});
 // Storm Deck: the ship leans, everything slides, and a loose cannon rolls with it
-room(['#a08759',[[0,900,390,450],[570,660,210,60],[690,990,90,150]],[[390,1140,1620,210],[1110,UP,180,1290]],[[195,840],[585,1080]]],
+room(['#a08759',[[150,900,240,450],[570,660,210,60],[690,990,90,150]],[[390,1140,1620,210],[1110,UP,180,1290]],[[265,840],[585,1080]]],
 {init:W=>({c:qRect(W,1125,1056,150,84,{t:'move'}),v:0,a:0}),tick(W,q,dt){q.a=Math.sin(W.t*.72)*.16*Math.min(1,W.t/3);q.v+=(q.a*2600-q.v*.35)*dt;q.v=clamp(q.v,-900,900);let x=q.c.ox+q.v*dt;if(x<800||x>1450){x=clamp(x,800,1450);q.bang=Math.abs(q.v);q.v*=-.25}q.c.ox=x},
  feel(W,q,p,dt,em){p.vx+=q.a*(p.gr?2300:900)*dt;const c=q.c,s=Math.sign(p.x-c.x-c.w/2)||1,gap=Math.abs(p.x-c.x-c.w/2)-c.w/2-p.w/2;if(gap<12&&p.y+p.h/2>c.y+14&&p.y<c.y+c.h&&q.v*s>240&&!(p.bq>W.t)){p.bq=W.t+.6;const v=q.v;if(em){hurt(W,p,clamp(Math.abs(v)/16,14,40),q.o??-1,em);em('Q','slam',Math.round(p.x),Math.round(p.y),p.i)}p.vx=v*1.25;p.vy=-420;p.gr=null}},
  step(W,q,dt,em){for(const b of W.bullets)if(!b.st)b.vx+=q.a*1500*dt;if(q.bang>260)em('Q','clank',Math.round(q.v>0?q.c.x:q.c.x+q.c.w),Math.round(q.c.y+40),-1);q.bang=0},

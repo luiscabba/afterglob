@@ -34,8 +34,10 @@ const UP=-400,MAPS=[
 // Low roof: no long arcs in here, only corners
 ['#8f86a8',[[0,930,390,420],[300,810,90,120],[390,1080,270,270],[0,UP,660,880],[540,750,240,60]],[[780,1110,840,240],[1080,840,240,270],[660,UP,1080,740]],[[150,870],[540,1020]]],
 // Open sky: nothing above you, long gaps below, and one chimney each
-['#5f86ff',[[0,1020,300,330],[420,840,300,510],[510,630,90,210]],[[900,960,600,390],[1110,720,180,240]],[[150,960],[660,780]]],
+['#5f86ff',[[130,1020,290,330],[420,840,300,510],[510,630,90,210]],[[900,960,600,390],[1110,720,180,240]],[[230,960],[660,780]]],
 ];
+// rooms with no walls at the sides. Past the edge you are hurt and thrown back in, unless you block: then it only throws you
+const OPEN=new Set([13,15,22,26]);
 const count=ids=>{const c={};for(const i of ids)c[i]=(c[i]||0)+1;return c};
 // all 24 ways four players can fill the four starting spots (0 and 2 are on the left, 1 and 3 on the right)
 const PERMS=(()=>{const o=[],go=(a,l)=>l.length?l.forEach((x,i)=>go([...a,x],l.filter((_,j)=>j!==i))):o.push(a);go([],[0,1,2,3]);return o})();
@@ -62,7 +64,7 @@ function newWorld(mi,seats,teams,rot=0){const m=MAPS[mi],mk=a=>({x:a[0],y:a[1],w
  // ledges on ropes can be shot down. They are whole again next round
  for(const r of rects)if(r.t==='solid'&&r.y>300&&r.h<=60&&!r.par&&!rects.some(q=>q!==r&&(Math.abs(q.x+q.w-r.x)<2||Math.abs(r.x+r.w-q.x)<2||q.x<r.x+r.w&&q.x+q.w>r.x)&&q.y<=r.y&&q.y+q.h>=r.y)&&!rects.some(q=>q!==r&&q.x<r.x+r.w&&q.x+q.w>r.x&&Math.abs(q.y-r.y-r.h)<2))r.hung=true;for(const r of rects)if(r.t==='move')r.ax?r.hung=true:r.rail=true;for(const r of rects)if(r.hung)r.rope=[110,110];
  const sp=[m[3][0],[VW-m[3][0][0],m[3][0][1]],m[3][1],[VW-m[3][1][0],m[3][1][1]]],order=PERMS[(rot|0)%24]||PERMS[0];
- const W={mi,dv:0,t:0,rects,sp,bullets:[],players:[],zones:[],water:VH-20,ts:1,ev:[],nid:1,teams,frozen:true};
+ const W={mi,open:OPEN.has(mi),dv:0,t:0,rects,sp,bullets:[],players:[],zones:[],water:VH-20,ts:1,ev:[],nid:1,teams,frozen:true};
  seats.forEach((s,i)=>{if(!s)return;const st=statsOf(s.parts),q=sp[order[i]],sc=Math.min(2.5,st.size*clamp(1+(st.hp-100)*.0009,.9,1.5));
   W.players.push({i,x:q[0],y:q[1],vx:0,vy:0,aim:q[0]<VW/2?0:Math.PI,w:46*sc,h:54*sc,sc,s:st,hp:st.hp,ammo:st.ammo,re:0,ft:0,idle:0,bt:0,bc:0,gr:null,coy:0,jb:0,aj:st.jumps,wall:0,wt:0,slow:0,burn:0,burnT:0,burnBy:-1,dmgT:9,rev:st.revive,alive:true,k:0,pk:0,latch:0,seq:0,bot:s.bot,ai:{e:0,d:1,t:0,seen:new Set()},v:null,parts:s.parts,cnt:count(s.parts),full:true,combo:0,wu:0,et:0,en:0,tc:0,oc:{}})});
  if(typeof QK!=='undefined'&&(W.qk=QK[mi]))W.q=W.qk.init(W);return W}
@@ -77,9 +79,11 @@ function moveRects(W,t){for(const r of W.rects)if(r.tipT!==undefined&&!r.dead){c
  for(const r of W.rects)if(r.t==='move'){const s=Math.sin(t/r.per*Math.PI*2),nx=r.ox+r.ax*s,ny=r.oy+r.ay*s;r.dx=nx-r.x;r.dy=ny-r.y;r.x=nx;r.y=ny}}
 const over=(p,r)=>p.x+p.w/2>r.x&&p.x-p.w/2<r.x+r.w&&p.y+p.h/2>r.y&&p.y-p.h/2<r.y+r.h;
 // a springy cap: land on it and it throws you, higher if you hold jump
-function fling(p,r,emit){p.vy=-1374;p.gr=null;p.coy=0;p.jt=0;p.aj=p.s.jumps;emit&&emit('u',p.i,Math.round(r.x+r.w/2),r.y)}
+function fling(p,r,emit){p.vy=-1374;p.gr=null;p.coy=0;p.jt=0;p.aj=p.s.jumps;p.wj=0;emit&&emit('u',p.i,Math.round(r.x+r.w/2),r.y)}
 const thin=r=>r.h<=60&&!r.fat&&(r.t==='solid'||r.t==='move'); // ledges a gate or tunnel can knock you through
-function movePlayer(W,p,dt,emit){if(p.sure){const e=p.eb;p.im=[p.x-e[0],p.y-e[1],p.vx-e[2],p.vy-e[3]]}const s=p.s,k=p.k,press=k&~p.pk,rg=(s.rage&&p.hp<s.hp*.4?1+.5*s.rage:1)*(p.frT>0?1.25+.1*s.frenzy:1),sl=p.slow>0?.5:1;
+// a wall gives you two jumps, then your grip is gone until you land. Climbing forever is over
+const WJ=2;
+function movePlayer(W,p,dt,emit){if(p.sure){const e=p.eb;p.im=[p.x-e[0],p.y-e[1],p.vx-e[2],p.vy-e[3]]}const s=p.s,k=p.k,press=k&~p.pk,rg=(s.rage&&p.hp<s.hp*.5?1+.5*s.rage:1)*(p.frT>0?1.25+.1*s.frenzy:1),sl=p.slow>0?.5:1;
  if(p.gr&&live(p.gr)&&(p.gr.t==='move'||p.gr.tipT!==undefined)){p.x+=p.gr.dx;p.y+=p.gr.dy}
  const dir=(k&R?1:0)-(k&L?1:0),mx=s.speed*rg*sl,ice=!!(W.qk&&W.qk.ice&&p.gr),ac=(p.gr?ice?1150:5200:3400)*dt;
  if(p.wt>0)p.wt-=dt;
@@ -88,28 +92,29 @@ function movePlayer(W,p,dt,emit){if(p.sure){const e=p.eb;p.im=[p.x-e[0],p.y-e[1]
  else if(!dir){const f=ac*(Math.abs(p.vx)>mx*1.2?(p.gr?.55:.2):(p.gr?1.5:.75));p.vx-=clamp(p.vx,-f,f)}
  if(press&J)p.jb=.12;else p.jb-=dt;
  p.coy=p.gr?.09:p.coy-dt;
- if(p.jb>0){let ok=0;if(p.coy>0){p.vy=-s.jump;ok=1}else if(p.wall){p.vy=-s.jump*.95;p.vx=-p.wall*460;p.wt=.13;p.aj=Math.max(p.aj,s.jumps);ok=1}else if(p.aj>0){p.vy=-s.jump*.92;p.aj--;ok=2}
+ if(p.jb>0){let ok=0;if(p.coy>0){p.vy=-s.jump;ok=1}else if(p.wall&&(p.wj||0)<WJ+3*s.cling){p.vy=-s.jump*(p.wj?.82:.95);p.vx=-p.wall*460;p.wt=.13;p.wj=(p.wj||0)+1;ok=1}else if(p.aj>0){p.vy=-s.jump*.92;p.aj--;ok=2}
   if(ok){p.jt=.13;p.jb=0;p.coy=0;p.gr=null;emit&&emit('j',p.i,ok-1)}}
  // let go early and the jump stays low
  if(p.jt>0){p.jt-=dt;if(!(k&J)){if(p.vy<-200)p.vy*=1-.5*Math.min(1,p.jt/.1);p.jt=0}}
  p.vy+=s.grav*(p.vy<0?(k&J)?2200:3000:3225)*dt; // quick off the ground, short hang, heavy fall. Same height as ever
- if(p.wall&&dir===p.wall){const m=s.cling?0:170;if(p.vy>m)p.vy=m;if(s.cling)p.aj=s.jumps}
+ if(p.wall&&dir===p.wall){const left=(p.wj||0)<WJ+3*s.cling,m=left?s.cling?0:170:520;if(p.vy>m)p.vy=m}
  if(s.glide&&(k&J)&&p.vy>0&&!p.gr)p.vy=Math.min(p.vy,Math.max(70,190-50*s.glide));
  p.vy=clamp(p.vy,-1900,1600);p.vx=clamp(p.vx,-1800,1800); // whatever threw you, never fast enough to pass through a wall
  p.x+=p.vx*dt;p.wall=0;
  for(const r of W.rects)if(live(r)&&!same(r,p.thru)&&r.t!=='hot'&&over(p,r)){if(p.y+p.h/2-r.y<9){p.y=r.y-p.h/2;continue}
   if(p.x<r.x+r.w/2){p.x=r.x-p.w/2;p.wall=1}else{p.x=r.x+r.w+p.w/2;p.wall=-1}if(p.vx*p.wall>0)p.vx=0}
- if(p.x<p.w/2+18){p.x=p.w/2+18;p.wall=-1;if(p.vx<0)p.vx=0}if(p.x>VW-18-p.w/2){p.x=VW-18-p.w/2;p.wall=1;if(p.vx>0)p.vx=0}if(p.y<70){p.wall=0;if(p.y<-60){p.y=-60;if(p.vy<0)p.vy=0}}
+ if(OPEN.has(W.mi)&&W.water<9000){const e=p.x<-20?-1:p.x>VW+20?1:0;if(e){p.x=e<0?-20:VW+20;p.vx=-e*980;p.vy=Math.min(p.vy,p.bt>0?-1180:-760);p.wt=.3;p.gr=null;p.aj=s.jumps;p.wj=0;emit&&emit('E',e)}}
+ else{if(p.x<p.w/2+18){p.x=p.w/2+18;p.wall=-1;if(p.vx<0)p.vx=0}if(p.x>VW-18-p.w/2){p.x=VW-18-p.w/2;p.wall=1;if(p.vx>0)p.vx=0}}if(p.y<70){p.wall=0;if(p.y<-60){p.y=-60;if(p.vy<0)p.vy=0}}
  const wasG=p.gr,vy=p.vy;p.y+=p.vy*dt;p.gr=null;
- for(const r of W.rects)if(live(r)&&!same(r,p.thru)&&r.t!=='hot'&&over(p,r)){if(r.y<=-400&&p.y<r.y+r.h-p.h){p.x=r.x>=200&&(r.x+r.w>VW-200||p.x<r.x+r.w/2)?r.x-p.w/2-1:r.x+r.w+p.w/2+1;continue}if(p.y<r.y+r.h/2){p.y=r.y-p.h/2;if(r.t==='pad'){fling(p,r,emit);continue}p.gr=r;p.aj=s.jumps;if(p.vy>0)p.vy=0}else{p.y=r.y+r.h+p.h/2;if(p.vy<0)p.vy=0}}
- if(!p.gr&&p.vy>=0)for(const r of W.rects)if(live(r)&&!same(r,p.thru)&&r.t!=='hot'&&Math.abs(p.y+p.h/2-r.y)<3&&p.x+p.w/2>r.x&&p.x-p.w/2<r.x+r.w){if(r.t==='pad'){fling(p,r,emit);break}p.gr=r;p.y=r.y-p.h/2;p.aj=s.jumps;p.vy=0}
+ for(const r of W.rects)if(live(r)&&!same(r,p.thru)&&r.t!=='hot'&&over(p,r)){if(r.y<=-400&&p.y<r.y+r.h-p.h){p.x=r.x>=200&&(r.x+r.w>VW-200||p.x<r.x+r.w/2)?r.x-p.w/2-1:r.x+r.w+p.w/2+1;continue}if(p.y<r.y+r.h/2){p.y=r.y-p.h/2;if(r.t==='pad'){fling(p,r,emit);continue}p.gr=r;p.aj=s.jumps;p.wj=0;if(p.vy>0)p.vy=0}else{p.y=r.y+r.h+p.h/2;if(p.vy<0)p.vy=0}}
+ if(!p.gr&&p.vy>=0)for(const r of W.rects)if(live(r)&&!same(r,p.thru)&&r.t!=='hot'&&Math.abs(p.y+p.h/2-r.y)<3&&p.x+p.w/2>r.x&&p.x-p.w/2<r.x+r.w){if(r.t==='pad'){fling(p,r,emit);break}p.gr=r;p.y=r.y-p.h/2;p.aj=s.jumps;p.wj=0;p.vy=0}
  if(p.gr&&!wasG&&vy>260)emit&&emit('l',p.i,Math.round(vy));
  if(p.thru&&!over(p,p.thru)&&!(p.thru.par&&W.rects.some(r=>live(r)&&r.par===p.thru.par&&over(p,r))))p.thru=null;
  p.pk=k;if(p.sure)p.eb=[p.x,p.y,p.vx,p.vy]}
 function shoot(W,p,a,o={}){if(W.bullets.length>150)return;const s=p.s,m=o.m||1,q=.72+.28*Math.sqrt(m);W.bullets.push({id:W.nid++,o:p.i,x:(o.x??p.x)+Math.cos(a)*(o.off??30)*p.sc,y:(o.y??p.y)+Math.sin(a)*(o.off??30)*p.sc-2,vx:Math.cos(a)*s.bspd*(o.v||1),vy:Math.sin(a)*s.bspd*(o.v||1),g:s.bgrav,r:clamp(s.brad*(o.r||1)*(.6+s.dmg/90)*q,3.5,26),d:s.dmg*(o.d||1)*m,b:s.bounce,pi:s.pierce,th:s.thru,hs:[],life:s.short?(470+rand(130))/(s.bspd*(o.v||1)):4.5,age:0,fly:0,crumb:o.crumb||0,cu:o.x===undefined?p.lag||0:0,s})}
-// Nobody goes from full to gone in a blink. Hits landing close together count in full up to half your health,
-// then at a quarter strength, so it takes a shot worth about three times your health to drop you at once
-function soften(p,d){const room=Math.max(0,p.s.hp*.5-(p.bst||0)),v=Math.min(d,room)+Math.max(0,d-room)*.25;p.bst=(p.bst||0)+v;return v}
+// Nobody goes from full to gone in a blink by accident. Hits landing close together count in full up to 55% of your health,
+// then at a third strength, so only a build made for it (a shot worth 1.9 times your health) drops you at once
+function soften(p,d){const room=Math.max(0,p.s.hp*.55-(p.bst||0)),v=Math.min(d,room)+Math.max(0,d-room)*.33;p.bst=(p.bst||0)+v;return v}
 function hurt(W,p,d,by,em,o={}){if(!p.alive||W.over>0)return false;if(p.bt>0&&!o.raw)return false;
  if(p.s.bub&&!(p.bubT>0)&&!o.raw&&!o.dot){p.bubT=Math.max(2.5,8-1.5*p.s.bub);em('o',p.i);return false}
  if(p.mkT>0&&!o.raw)d*=p.mkA||1.25;
@@ -143,7 +148,7 @@ function step(W,dt){const em=(...a)=>W.ev.push(a);W.t+=dt;moveRects(W,W.t);
  if(!W.frozen&&W.t>38&&!(W.over>0))W.water=Math.max(-300,W.water-30*dt);
  for(const p of W.players){if(!p.alive)continue;const s=p.s;
   if(p.bot)bot(W,p,dt);const raw=p.k;p.k=W.frozen?0:p.k|p.latch;p.latch=0;
-  if(!W.frozen){const rg=s.rage&&p.hp<s.hp*.4?1+.5*s.rage:1;
+  if(!W.frozen){const rg=s.rage&&p.hp<s.hp*.5?1+.5*s.rage:1;
    p.ft-=dt;p.idle+=dt;p.tc-=dt;for(const k in p.oc)p.oc[k]-=dt;if(p.en>0&&(p.et-=dt)<=0){p.en--;p.et=.45;doBlock(W,p,em,true)}p.bt-=dt;p.bc-=dt;p.slow-=dt;p.dmgT+=dt;if(p.bst>0)p.bst=Math.max(0,p.bst-s.hp*.5*dt);p.bubT-=dt;p.payT-=dt;p.mkT-=dt;p.swT-=dt;p.still=p.gr&&Math.abs(p.vx)<30?(p.still||0)+dt:0;if(p.idle>.45+s.rate)p.heat=0;
    if(p.rq)for(const q of p.rq)if(!q.x&&(q.t-=dt)<=0){q.x=1;shoot(W,p,q.a,{m:q.m,d:.45*s.stut,r:.85})}if(p.rq)p.rq=p.rq.filter(q=>!q.x);
    if(p.toxT>0){p.toxT-=dt;hurt(W,p,p.s.hp*p.tox*dt,p.toxBy,em,{dot:1});if(!p.alive)continue}
@@ -152,7 +157,7 @@ function step(W,dt){const em=(...a)=>W.ev.push(a);W.t+=dt;moveRects(W,W.t);
    if(p.re>0){p.re-=dt;if(p.re<=0){p.ammo=s.ammo;p.combo=0;em('q',p.i);if(s.mine&&p.gr){const m=W.zones.filter(z=>z.k===3&&z.o===p.i);if(m.length>=2+s.mine)m[0].l=0;W.zones.push({k:3,x:p.x,y:p.y+p.h/2,r:16,l:14,o:p.i,n:s.mine})}}}
    else if(p.ammo<=0||(p.ammo<s.ammo&&p.idle>.8+s.rate))p.re=s.reload;
    if((p.k&F)&&p.ft<=0&&p.ammo>0&&p.re<=0||((p.k&F)&&p.ft<=0&&p.ammo>0&&p.re>0)){let m=1;if(s.first&&p.ammo>=s.ammo)m+=.6*s.first;if(s.mom)m+=.55*s.mom*Math.min(1,Math.hypot(p.vx,p.vy)/800);if(s.perch&&p.still>.3)m+=.4*s.perch;if(s.hoard)m+=.07*s.hoard*Math.min(12,p.ammo);if(s.snow)m+=.35*s.snow*(p.sn||0);if(s.price)p.hp=Math.max(1,p.hp-s.price);p.heat=Math.min(8,(p.heat||0)+1);p.re=0;p.ammo--;p.idle=0;p.ft=s.rate/rg/(p.frT>0?1.2:1)/(1+.13*s.over*p.heat);if(s.finale&&!p.ammo)m+=s.finale;if(p.wu){m+=p.wu;p.wu=0}if(s.streak)m+=.2*s.streak*Math.min(6,p.combo);
-    for(let n=0;n<s.pel;n++)shoot(W,p,p.aim+(n-(s.pel-1)/2)*.11+rand(-s.spread,s.spread),{m:s.crit&&rand()<s.crit?m*2:m});
+    for(let n=0;n<s.pel;n++)shoot(W,p,p.aim+(n-(s.pel-1)/2)*.11+rand(-s.spread,s.spread),{m:s.crit&&rand()<s.crit?m*s.critm:m});
     for(let n=0;n<s.behind;n++)shoot(W,p,p.aim+Math.PI+(n-(s.behind-1)/2)*.2,{m,d:.8});if(s.stut)(p.rq=p.rq||[]).push({t:.15,a:p.aim,m});
     const kb=clamp(s.dmg*Math.sqrt(s.pel)*2.6,30,240);p.vx-=Math.cos(p.aim)*kb;p.vy-=Math.sin(p.aim)*kb*.7;em('s',p.i,Math.round(p.x+Math.cos(p.aim)*36*p.sc),Math.round(p.y+Math.sin(p.aim)*36*p.sc),+p.aim.toFixed(2),Math.round(s.dmg*m))}
    if(p.burnT>0){p.burnT-=dt;hurt(W,p,p.burn*dt,p.burnBy,em,{dot:1});if(p.burnT<=0)p.burn=0;if(!p.alive)continue}
@@ -165,10 +170,10 @@ function step(W,dt){const em=(...a)=>W.ev.push(a);W.t+=dt;moveRects(W,W.t);
    for(let k=0;k<s.orb;k++){const o=orbAt(W,p,k);for(const q of W.players)if(q.alive&&foe(W,q.i,p.i)&&!(p.oc[q.i]>0)&&Math.abs(q.x-o.x)<q.w/2+13&&Math.abs(q.y-o.y)<q.h/2+13){p.oc[q.i]=.4;if(hurt(W,q,13,p.i,em)){q.vx+=(q.x-p.x)*3;q.vy-=160}}}
    for(const r of W.rects)if(r.t==='hot'&&over(p,r)&&p.bt<=0){hurt(W,p,14,-1,em);p.vy=-983;p.vx+=rand(-200,200)}
    if(!p.alive)continue}
-  movePlayer(W,p,dt,(k,a,b)=>{em(k,a,b);if(k==='l'&&s.slam&&b>650)boom(W,p.x,p.y+p.h/2,115+25*s.slam,15*s.slam,p.i,em);});p.k=raw;
+  movePlayer(W,p,dt,(k,a,b)=>{if(k==='E'){em('E',p.i,a,Math.round(p.y),p.bt>0?1:0);if(!(p.bt>0))hurt(W,p,s.hp*.3,-1,em,{raw:1});return}em(k,a,b);if(k==='l'&&s.slam&&b>650)boom(W,p.x,p.y+p.h/2,115+25*s.slam,15*s.slam,p.i,em);});p.k=raw;
   // swapped, grown or thrown into a block: climb out of it
   if(W.rects.some(r=>live(r)&&r.t!=='hot'&&p.x>r.x+6&&p.x<r.x+r.w-6&&p.y>r.y+6&&p.y<r.y+r.h-6)){p.stk=(p.stk||0)+dt;if(p.stk>.15){p.stk=0;const q=W.sp.reduce((a,b)=>Math.hypot(a[0]-p.x,a[1]-p.y)<Math.hypot(b[0]-p.x,b[1]-p.y)?a:b),free=(x,y)=>x>50&&x<VW-50&&y>40&&!W.rects.some(r=>live(r)&&r.t!=='hot'&&over({x,y,w:p.w,h:p.h},r));let hit=null;for(let R_=30;R_<=420&&!hit;R_+=30)for(let i=0;i<12&&!hit;i++){const a=-Math.PI/2+i*Math.PI/6,x=p.x+Math.cos(a)*R_,y=p.y+Math.sin(a)*R_;if(free(x,y))hit=[x,y]}[p.x,p.y]=hit||[q[0],Math.min(q[1],W.water-120)];p.vx=p.vy=0;p.gr=null}}else p.stk=0;
-  if(p.y+p.h/2>W.water){em('z',p.i,Math.round(p.x));p.y=W.water-p.h/2-2;p.vy=-1508;p.vx=(VW/2-p.x)*.4;p.aj=s.jumps;hurt(W,p,s.hp*(W.t>66?.6:.3),-1,em,{raw:1})}}
+  if(p.y+p.h/2>W.water){em('z',p.i,Math.round(p.x));p.y=W.water-p.h/2-2;p.vy=-1508;p.vx=(VW/2-p.x)*.4;p.aj=s.jumps;p.wj=0;if(!(p.bt>0))hurt(W,p,s.hp*(W.t>66?.6:.3),-1,em,{raw:1})}}
  for(const z of W.zones){z.l-=dt;if(z.k>1){zone(W,z,dt,em);continue}for(const q of W.players)if(q.alive&&Math.abs(q.x-z.x)<z.r&&q.y+q.h/2>z.y-60&&q.y-q.h/2<z.y+20){if(z.k===1){if(!foe(W,q.i,z.o)||q.i===z.o)q.hp=Math.min(q.s.hp,q.hp+16*z.n*dt)}else if(foe(W,q.i,z.o))hurt(W,q,15*z.n*dt,z.o,em,{dot:1})}}W.zones=W.zones.filter(z=>z.l>0);
  // bullets
  const D0=dt,out=[],RP=W.rects.filter(r=>r.rope);for(const b of W.bullets){const ex=b.cu>0?Math.min(b.cu,D0*1.5):0;if(ex)b.cu-=ex;const dt=D0+ex;b.life-=dt;b.age+=dt;let dead=b.life<=0;const o=P(W,b.o),s=b.s;
@@ -181,7 +186,7 @@ function step(W,dt){const em=(...a)=>W.ev.push(a);W.t+=dt;moveRects(W,W.t);
   for(let i=0;i<n&&!dead;i++){const ox=b.x,oy=b.y;b.x+=b.vx*dt/n;b.y+=b.vy*dt/n;let hx=0,hy=0,hr=null;
    for(let u=0;u<RP.length;u++){const r=RP[u];if(b.y<(r.dead?r.y1:r.y)&&b.y>-400)for(const i of[0,1])if(r.rope[i]>0){const X=ropeX(r,i);if(((ox-X)*(b.x-X)<=0&&ox!==b.x||Math.abs(b.x-X)<b.r*.6)&&!(b.rp&&b.rp.includes(u*2+i))){(b.rp=b.rp||[]).push(u*2+i);hurtRope(W,r,i,Math.max(b.d*1.9,30),em,b.y)}}}
    for(const r of RN)if(live(r)&&b.x+b.r*.6>r.x&&b.x-b.r*.6<r.x+r.w&&b.y+b.r*.6>r.y&&b.y-b.r*.6<r.y+r.h){hr=r;(ox<=r.x-b.r*.55||ox>=r.x+r.w+b.r*.55)?hx=1:hy=1;break}
-   if(b.x<18||b.x>VW-18)hx=2;
+   if(W.open){if(b.x<-160||b.x>VW+160){dead=true;b.gone=1;break}}else if(b.x<18||b.x>VW-18)hx=2;
    if(b.in&&hr===b.in){hr=null;hx=hx===2?2:0;hy=0}else if(b.in&&!hr)b.in=null;
    const rf=hr&&hr.qk&&W.qk.hit&&W.qk.hit(W,W.q,hr,b.d,em,b,b.x,b.y);if(hr||hx){if(hr&&hr.rope)hurtRope(W,hr,b.x<hr.x+hr.w/2?0:1,b.d*.8,em,hr.y-60);else if(hr&&(hr.t==='crate'||hr.br))hitCrate(W,hr,b.d,em,b.x);
     if(rf){if(hx)b.vx*=-1;else b.vy*=-1;b.x=ox;b.y=oy}
@@ -227,8 +232,8 @@ function zone(W,z,dt,em){const o=P(W,z.o);if(z.k===2){for(const q of W.players)i
 function seg(x1,y1,x2,y2,W){for(const r of W.rects){if(!live(r)||r.t==='hot'||r.t==='crate')continue;let a=0,b=1;const dx=x2-x1,dy=y2-y1;let ok=1;
  for(const[p,d,l,h]of[[x1,dx,r.x,r.x+r.w],[y1,dy,r.y,r.y+r.h]]){if(Math.abs(d)<1e-6){if(p<l||p>h)ok=0}else{let t1=(l-p)/d,t2=(h-p)/d;if(t1>t2)[t1,t2]=[t2,t1];a=Math.max(a,t1);b=Math.min(b,t2)}}if(ok&&a<b)return true}return false}
 function bot(W,p,dt){const ai=p.ai,t=near(W,p);let k=0;if(!t||W.frozen){p.k=0;return}
- const g=x=>W.rects.some(r=>live(r)&&x>r.x&&x<r.x+r.w&&r.y>p.y&&r.y<Math.min(p.y+620,W.water)&&r.t!=='hot');
- ai.t-=dt;if(ai.t<=0){ai.t=rand(.3,1);ai.d=rand()<.5?-1:1;ai.e=rand(-.1,.1);ai.w=p.s.punch||p.s.short||p.s.ram||p.s.tough||p.s.close||p.s.thorn||p.s.aura?rand(70,190):rand(420,760);ai.h=rand()<.35}
+ const g=x=>!(W.open&&(x<40||x>VW-40))&&W.rects.some(r=>live(r)&&x>r.x&&x<r.x+r.w&&r.y>p.y&&r.y<Math.min(p.y+620,W.water)&&r.t!=='hot');
+ ai.t-=dt;if(ai.t<=0){ai.t=rand(.3,1);ai.d=rand()<.5?-1:1;ai.e=rand(-.1,.1);ai.w=p.s.punch||p.s.short||p.s.ram||p.s.tough||p.s.close||p.s.thorn||p.s.aura?rand(40,170):rand(420,760);ai.h=rand()<.35}
  const dx=t.x-p.x,ad=Math.abs(dx),hid=seg(p.x,p.y,t.x,t.y,W);let d=ad>ai.w+90||hid?Math.sign(dx):ad<ai.w-180?-Math.sign(dx):ai.d,jump=ai.h&&p.gr;
  ai.go=(ai.go||0)-dt;if(p.gr){if(!g(p.x+d*75)){if(Math.sign(dx)===d||rand()<.3){jump=true;ai.go=1.1;ai.gd=d}else d=-d}if(p.wall===d)jump=true;if(t.y<p.y-120&&hid)jump=true}
  else if(ai.go>0){d=ai.gd;if(p.vy>-60&&p.aj>0)jump=true;if(p.wall===d&&p.vy>0)jump=true;if(ai.go<.55&&g(p.x))ai.go=0}

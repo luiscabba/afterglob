@@ -10,21 +10,23 @@ function savedOpt(){try{const o=JSON.parse(localStorage.getItem('ag-opt'));if([2
 const saveOpt=()=>{try{localStorage.setItem('ag-opt',JSON.stringify(M.opt))}catch{}};
 const mk=()=>({ph:'lobby',code:'',seats:[null,null,null,null],opt:savedOpt(),pts:[0,0,0,0],rnd:[0,0,0,0],mi:0,T:0,win:-1,big:false,picked:[0,0,0,0],need:[0,0,0,0],hands:[0,0,0,0],bag:[],botT:[0,0,0,0]});
 const tm=i=>M.opt.teams?i%2:i;
-function startMatch(){for(const c of guests.keys())c.gt=c.gp=0;M.pts.fill(0);M.rnd.fill(0);M.win=-1;M.bag=[];for(const s of M.seats)if(s){s.parts=[];s.ready=0}pickPhase(M.seats.map(s=>s?1:0))}
-function pickPhase(need){M.pts.fill(0);M.ph='pick';M.T=30;M.need=need;M.picked=[0,0,0,0];M.hands=need.map((n,i)=>n?drawHand(Math.random,5,M.seats[i].parts):0);M.botT=need.map(()=>rand(1,3.2));sync()}
+function startMatch(){for(const c of guests.keys())c.gt=c.gp=0;M.pts.fill(0);M.rnd.fill(0);M.win=-1;M.bag=[];M.deck=makeDeck();for(const s of M.seats)if(s){s.parts=[];s.ready=0}pickPhase(M.seats.map(s=>s?1:0))}
+function pickPhase(need){M.pts.fill(0);M.ph='pick';M.T=30;M.need=need;M.picked=[0,0,0,0];M.hands=need.map((n,i)=>n?drawHand(Math.random,M.seats[i].parts,M.deck):0);M.botT=need.map(()=>rand(1,3.2));sync()}
 function leader(i){let b=-1,v=-1;M.seats.forEach((s,j)=>{if(s&&j!==i&&s.parts.length){const q=M.rnd[tm(j)]*20+s.parts.length;if(q>v){v=q;b=j}}});return b}
-function doPick(i,n){if(M.ph!=='pick'||!M.need[i]||M.picked[i]||!Number.isInteger(n)||!M.hands[i]||!M.hands[i][n])return;const id=M.hands[i][n],real=()=>POWERS.filter(p=>p.id!=='copy'&&p.id!=='grab');let got=[id];
- const own=M.seats[i].parts,fresh=l=>l.filter(q=>!own.includes(q)),any=l=>l[rand(l.length)|0];if(id==='copy'){const l=leader(i),pool=fresh(l>=0?M.seats[l].parts:[]);got=[any(pool.length?pool:fresh(real().map(p=>p.id)))]}if(id==='grab'){const q=fresh(real().filter(p=>p.r===0).map(p=>p.id)),a=any(q.length?q:fresh(real().map(p=>p.id)));got=[a];const z=q.filter(x=>x!==a);if(z.length)got.push(any(z))}got=got.filter(Boolean);
+function doPick(i,n){if(M.ph!=='pick'||!M.need[i]||M.picked[i]||!Number.isInteger(n)||!M.hands[i]||!M.hands[i][n])return;const id=M.hands[i][n],real=()=>POWERS.filter(p=>p.kind!=='W'&&(!M.deck||M.deck.includes(p.id)));let got=[id];
+ const own=M.seats[i].parts,fresh=l=>l.filter(q=>!own.includes(q)),any=l=>l[rand(l.length)|0];if(id==='copy'){const l=leader(i),pool=fresh(l>=0?M.seats[l].parts:[]);got=[any(pool.length?pool:fresh(real().map(p=>p.id)))]}if(id==='grab'){const q=fresh(real().map(p=>p.id)),a=any(q.length?q:fresh(real().map(p=>p.id)));got=[a];const z=q.filter(x=>x!==a&&PW[x].kind!==PW[a].kind);if(z.length)got.push(any(z))}got=got.filter(Boolean);
  M.picked[i]=got;M.seats[i].parts.push(...got);if(M.seats.every((s,j)=>!s||!M.need[j]||M.picked[j])){M.ph='reveal';M.T=3.6}sync()}
 // random spots every round. Whoever shares your side changes each time; in teams, partners stay on one side
 let lastRot=-1,mate=-1;function spawns(){const side=(o,i)=>o[i]%2,buddy=o=>[1,2,3].find(j=>side(o,j)===side(o,0)),ok=PERMS.map((o,i)=>[o,i]).filter(([o,i])=>i!==lastRot&&(M.opt.teams?buddy(o)===2:buddy(o)!==mate)),[o,i]=ok[rand(ok.length)|0];lastRot=i;mate=buddy(o);return i}
 function startFight(){if(!M.bag.length)M.bag=MAPS.map((_,i)=>i).sort(()=>rand()-.5);M.mi=M.bag.pop();M.rot=spawns();M.ph='count';M.T=2.6;build();sync()}
 function build(){teams=M.opt.teams;W=newWorld(M.mi,M.seats.map(s=>s&&{bot:s.bot&&role!=='guest',parts:s.parts}),teams,M.rot|0);W.players.forEach(p=>p.v=soft(p));clearFx();hist=[];outEv=[];shots=[];clk=null;cam.z=.8;cam.x=VW/2;cam.y=VH/2}
+// with three or four players each fight is a round, so the losers grow after every one and no build stays the same for long
+const need2=()=>!M.opt.teams&&M.seats.filter(Boolean).length>2?1:2;
 function flow(dt){M.T-=dt;
  if(M.ph==='pick')M.seats.forEach((s,i)=>{if(s&&M.need[i]&&!M.picked[i]&&((s.bot&&(M.botT[i]-=dt)<0)||M.T<=0))doPick(i,rand(5)|0)});
  else if(M.ph==='reveal'&&M.T<=0)startFight();
  else if(M.ph==='count'&&M.T<=0){M.ph='fight';W.frozen=false;sync()}
- else if(M.ph==='fight'&&W.over>0){M.win=W.win;M.big=false;if(W.win>=0&&++M.pts[W.win]>=2){M.rnd[W.win]++;M.big=true}M.ph='point';M.T=2.3;sync()}
+ else if(M.ph==='fight'&&W.over>0){M.win=W.win;M.big=false;if(W.win>=0&&++M.pts[W.win]>=need2()){M.rnd[W.win]++;M.big=true}M.ph='point';M.T=2.3;sync()}
  else if(M.ph==='point'&&M.T<=0){if(!M.big)startFight();else if(M.rnd[M.win]>=M.opt.win){M.ph='end';sync()}else pickPhase(M.seats.map((s,i)=>s&&tm(i)!==M.win?1:0))}}
 const pub=i=>({t:'st',you:i,ph:M.ph,code:M.code,seats:M.seats.map((s,j)=>s&&{name:s.name,bot:s.bot,parts:s.parts,ready:j===0||s.bot||s.ready?1:0}),opt:M.opt,pts:M.pts,rnd:M.rnd,mi:M.mi,rot:M.rot,T:M.T,win:M.win,big:M.big,picked:M.picked,need:M.need,hand:M.hands[i]});
 function sync(){for(const[c,i]of guests)if(c.open)c.send(pub(i));if(role==='host')onState(pub(me))}
@@ -34,7 +36,7 @@ const slow_=f=>!(f>0)||f>=48?'':f>=26&&f<=33?f+' fps, low power mode?':'Slow dev
 async function route(c){try{const s=await c.peerConnection.getStats();let q=null;s.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)q=s.get(r.selectedCandidatePairId)});if(!q)s.forEach(r=>{if(r.type==='candidate-pair'&&r.nominated&&r.state==='succeeded')q=r});if(q)c.far=s.get(q.localCandidateId)?.candidateType==='relay'||s.get(q.remoteCandidateId)?.candidateType==='relay'}catch{}}
 // Every press a guest sends is played on the step it belongs to. When wifi pauses, the host carries their player on as it was going;
 // when the late presses arrive it goes back to the last sure spot and plays them again, so both screens end up in the same place
-const MV=['x','y','vx','vy','gr','wt','jb','coy','aj','wall','jt','thru','pk'],keepMv=p=>{const o={};for(const k of MV)o[k]=p[k];return o};
+const MV=['x','y','vx','vy','gr','wt','jb','coy','aj','wall','jt','thru','pk','wj'],keepMv=p=>{const o={};for(const k of MV)o[k]=p[k];return o};
 function move1(p,k,ex){const raw=p.k;p.k=k;if(ex){p.x+=ex[0];p.y+=ex[1];p.vx+=ex[2];p.vy+=ex[3]}movePlayer(W,p,DT,(e,i,b)=>{if(e==='j')W.ev.push([e,i,b])});if(!ex&&W.qk?.feel){const sv=[p.bq,p.tn,p.gt,p.dr];W.qk.feel(W,W.q,p,DT);[p.bq,p.tn,p.gt,p.dr]=sv}p.k=raw}
 function feed(dt){for(const[c,i]of guests){const p=P(W,i);if(M.ph==='fight')c.gt=(c.gt||0)+dt;if(!p||p.bot||!p.alive){if(p)p.sure=null;continue}const l=p.iq||(p.iq=[]);p.lag=Math.min(.11,(c.rtt||0)/2000);
  const take=()=>{const q=l.shift();p.latch|=q[1]&(F|B);p.k=q[1];p.aim=q[2];p.seq=q[0];return q[1]};
@@ -99,7 +101,7 @@ function hopMe(){if(role==='host')hopAll(me);else{hop(me);conn?.open&&conn.send(
 function hopAll(i){hop(i);for(const[c,j]of guests)if(j!==i&&c.open)c.send({t:'hop',i})}
 // ---------- network
 // raise this with every release. Only the same version can play together
-const VER='0.19',PRE='gloob-'+VER.replace('.','-')+'-',AL='ABCDEFGHJKLMNPQRSTUVWXYZ',cfg=()=>{const b=Q.get('broker');return b?{host:b.split(':')[0],port:+b.split(':')[1],path:'/',secure:false}:{}},boxed=()=>!!self.claude||/claude/.test(location.hostname);
+const VER='0.20',PRE='gloob-'+VER.replace('.','-')+'-',AL='ABCDEFGHJKLMNPQRSTUVWXYZ',cfg=()=>{const b=Q.get('broker');return b?{host:b.split(':')[0],port:+b.split(':')[1],path:'/',secure:false}:{}},boxed=()=>!!self.claude||/claude/.test(location.hostname);
 let lp=null,job=0,reN=0,gone=false;const loadPeer=()=>self.Peer?Promise.resolve():lp||(lp=['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'].reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=Q.get('peer')||u;s.onload=ok;s.onerror=no;document.head.append(s)})),Promise.reject()).catch(e=>{lp=null;throw e}));
 if(!boxed())addEventListener('load',()=>setTimeout(()=>loadPeer().catch(()=>{}),500)); // fetched early so Host and Join open at once
 const cid=(()=>{try{let c=sessionStorage.getItem('ag-cid');if(!c)sessionStorage.setItem('ag-cid',c=Math.random().toString(36).slice(2)+Date.now().toString(36));return c}catch{return Math.random().toString(36).slice(2)}})(); // lets you back into your own seat
@@ -160,7 +162,7 @@ function snapIn(d){if(!W||!M||d.mi!==W.mi||!Array.isArray(d.p)||d.n<=snapSeen)re
   if(p.i===me&&p.alive&&was&&a[12]===4294967295&&Math.hypot(a[1]-p.x,a[2]-p.y)<420){}
   else if(p.i===me&&p.alive&&was){const h=hist.find(h=>h.s===a[12]),ex=a[1]-(h?h.x:p.x),ey=a[2]-(h?h.y:p.y),e=Math.hypot(ex,ey);if(e<130&&p.gr?.t==='move'&&a[11]&2){}else if(e>140){p.x=a[1];p.y=a[2];p.vx=a[3];p.vy=a[4];hist=[]}else if(e>1.5){const k=e>60?.4:e>18?.22:.12;p.x+=ex*k;p.y+=ey*k;for(const q of hist){q.x+=ex*k;q.y+=ey*k}}
    if(h&&e<=140){const dx=a[3]-h.vx,dy=a[4]-h.vy;if(Math.hypot(dx,dy)>200){p.vx+=dx;p.vy+=dy;for(const q of hist){q.vx+=dx;q.vy+=dy}}}}
-  else{p.vx=a[3];p.vy=a[4];p.tx=clamp(a[1]+a[3]*late,30,VW-30);p.ty=a[2]+(a[11]&2?0:a[4]*late);p.ta=a[5];if(p.i!==me||!p.alive)p.gr=a[11]&2?{}:null;if(!was&&p.alive||Math.hypot(p.x-p.tx,p.y-p.ty)>160){p.x=p.tx;p.y=p.ty}}}
+  else{p.vx=a[3];p.vy=a[4];p.tx=W.open?a[1]+a[3]*late:clamp(a[1]+a[3]*late,30,VW-30);p.ty=a[2]+(a[11]&2?0:a[4]*late);p.ta=a[5];if(p.i!==me||!p.alive)p.gr=a[11]&2?{}:null;if(!was&&p.alive||Math.hypot(p.x-p.tx,p.y-p.ty)>160){p.x=p.tx;p.y=p.ty}}}
  const old=new Map(W.bullets.map(b=>[b.id,b]));const sent_=d.b.map(a=>{let b=old.get(a[0]);if(!b){const q=a[6]===me&&W.ghost&&W.ghost.shift();b={id:a[0],x:q?q.x:a[1],y:q?q.y:a[2],tr:q?q.tr:[]}}{const X=a[1]+a[3]*late,Y=a[2]+a[4]*late,k=Math.hypot(X-b.x,Y-b.y)>160?1:.35;b.x+=(X-b.x)*k;b.y+=(Y-b.y)*k}b.vx=a[3];b.vy=a[4];b.r=a[5];b.o=clamp(a[6]|0,0,3);b.g=a[7];b.fly=a[8];b.gr=P(W,b.o)?.s.grow||0;return b});
  if(d.a&&d.a.length){const has=new Set(d.b.map(a=>a[0]));for(const i of d.a)if(!has.has(i)){const b=old.get(i);if(b)sent_.push(b)}}W.bullets=sent_;if(d.q&&d.q.length&&W.qk?.in)W.qk.in(W.q,d.q,W)}
 // my own shots and blocks were already shown the moment I pressed

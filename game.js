@@ -10,15 +10,16 @@ function savedOpt(){try{const o=JSON.parse(localStorage.getItem('ag-opt'));if([2
 const saveOpt=()=>{try{localStorage.setItem('ag-opt',JSON.stringify(M.opt))}catch{}};
 const mk=()=>({ph:'lobby',code:'',seats:[null,null,null,null],opt:savedOpt(),pts:[0,0,0,0],rnd:[0,0,0,0],mi:0,T:0,win:-1,big:false,picked:[0,0,0,0],need:[0,0,0,0],hands:[0,0,0,0],bag:[],botT:[0,0,0,0]});
 const tm=i=>M.opt.teams?i%2:i;
-function startMatch(){for(const c of guests.keys())c.gt=c.gp=0;M.pts.fill(0);M.rnd.fill(0);M.win=-1;M.bag=[];M.deck=makeDeck();for(const s of M.seats)if(s){s.parts=[];s.ready=0}pickPhase(M.seats.map(s=>s?1:0))}
-function pickPhase(need){M.pts.fill(0);M.ph='pick';M.T=30;M.need=need;M.picked=[0,0,0,0];M.hands=need.map((n,i)=>n?drawHand(Math.random,M.seats[i].parts,M.deck):0);M.botT=need.map(()=>rand(1,3.2));sync()}
+function startMatch(){for(const c of guests.keys())c.gt=c.gp=0;M.pts.fill(0);M.rnd.fill(0);M.win=-1;M.bag=[];M.nx=-1;M.deck=makeDeck();for(const s of M.seats)if(s){s.parts=[];s.ready=0}pickPhase(M.seats.map(s=>s?1:0))}
+function pickPhase(need){if(!(M.nx>=0))M.nx=nextRoom();M.pts.fill(0);M.ph='pick';M.T=30;M.need=need;M.picked=[0,0,0,0];M.hands=need.map((n,i)=>n?drawHand(Math.random,M.seats[i].parts,M.deck):0);M.botT=need.map(()=>rand(1,3.2));sync()}
 function leader(i){let b=-1,v=-1;M.seats.forEach((s,j)=>{if(s&&j!==i&&s.parts.length){const q=M.rnd[tm(j)]*20+s.parts.length;if(q>v){v=q;b=j}}});return b}
 function doPick(i,n){if(M.ph!=='pick'||!M.need[i]||M.picked[i]||!Number.isInteger(n)||!M.hands[i]||!M.hands[i][n])return;const id=M.hands[i][n],real=()=>POWERS.filter(p=>p.kind!=='W'&&(!M.deck||M.deck.includes(p.id)));let got=[id];
  const own=M.seats[i].parts,fresh=l=>l.filter(q=>!own.includes(q)),any=l=>l[rand(l.length)|0];if(id==='copy'){const l=leader(i),pool=fresh(l>=0?M.seats[l].parts:[]);got=[any(pool.length?pool:fresh(real().map(p=>p.id)))]}if(id==='grab'){const q=fresh(real().map(p=>p.id)),a=any(q.length?q:fresh(real().map(p=>p.id)));got=[a];const z=q.filter(x=>x!==a&&PW[x].kind!==PW[a].kind);if(z.length)got.push(any(z))}got=got.filter(Boolean);
  M.picked[i]=got;M.seats[i].parts.push(...got);if(M.seats.every((s,j)=>!s||!M.need[j]||M.picked[j])){M.ph='reveal';M.T=3.6}sync()}
 // random spots every round. Whoever shares your side changes each time; in teams, partners stay on one side
 let lastRot=-1,mate=-1;function spawns(){const side=(o,i)=>o[i]%2,buddy=o=>[1,2,3].find(j=>side(o,j)===side(o,0)),ok=PERMS.map((o,i)=>[o,i]).filter(([o,i])=>i!==lastRot&&(M.opt.teams?buddy(o)===2:buddy(o)!==mate)),[o,i]=ok[rand(ok.length)|0];lastRot=i;mate=buddy(o);return i}
-function startFight(){if(!M.bag.length)M.bag=MAPS.map((_,i)=>i).sort(()=>rand()-.5);M.mi=M.bag.pop();M.rot=spawns();M.ph='count';M.T=2.6;build();sync()}
+const nextRoom=()=>{if(!M.bag.length)M.bag=MAPS.map((_,i)=>i).sort(()=>rand()-.5);return M.bag.pop()};
+function startFight(){M.mi=M.nx>=0?M.nx:nextRoom();M.nx=-1;M.rot=spawns();M.ph='count';M.T=2.6;build();sync()}
 function build(){teams=M.opt.teams;W=newWorld(M.mi,M.seats.map(s=>s&&{bot:s.bot&&role!=='guest',parts:s.parts}),teams,M.rot|0);W.players.forEach(p=>p.v=soft(p));clearFx();hist=[];outEv=[];shots=[];clk=null;cam.z=.8;cam.x=VW/2;cam.y=VH/2}
 // with three or four players each fight is a round, so the losers grow after every one and no build stays the same for long
 const need2=()=>!M.opt.teams&&M.seats.filter(Boolean).length>2?1:2;
@@ -28,7 +29,7 @@ function flow(dt){M.T-=dt;
  else if(M.ph==='count'&&M.T<=0){M.ph='fight';W.frozen=false;sync()}
  else if(M.ph==='fight'&&W.over>0){M.win=W.win;M.big=false;if(W.win>=0&&++M.pts[W.win]>=need2()){M.rnd[W.win]++;M.big=true}M.ph='point';M.T=2.3;sync()}
  else if(M.ph==='point'&&M.T<=0){if(!M.big)startFight();else if(M.rnd[M.win]>=M.opt.win){M.ph='end';sync()}else pickPhase(M.seats.map((s,i)=>s&&tm(i)!==M.win?1:0))}}
-const pub=i=>({t:'st',you:i,ph:M.ph,code:M.code,seats:M.seats.map((s,j)=>s&&{name:s.name,bot:s.bot,parts:s.parts,ready:j===0||s.bot||s.ready?1:0}),opt:M.opt,pts:M.pts,rnd:M.rnd,mi:M.mi,rot:M.rot,T:M.T,win:M.win,big:M.big,picked:M.picked,need:M.need,hand:M.hands[i]});
+const pub=i=>({t:'st',you:i,ph:M.ph,code:M.code,seats:M.seats.map((s,j)=>s&&{name:s.name,bot:s.bot,parts:s.parts,ready:j===0||s.bot||s.ready?1:0}),opt:M.opt,pts:M.pts,rnd:M.rnd,mi:M.mi,nx:M.nx,rot:M.rot,T:M.T,win:M.win,big:M.big,picked:M.picked,need:M.need,hand:M.hands[i]});
 function sync(){for(const[c,i]of guests)if(c.open)c.send(pub(i));if(role==='host')onState(pub(me))}
 let phT=0,seatN=0,pings=[],fars=[],farW='0,0,0,0',notes=[],myF=0;
 const slow_=f=>!(f>0)||f>=48?'':f>=26&&f<=33?f+' fps, low power mode?':'Slow device, '+f+' fps';
@@ -101,7 +102,7 @@ function hopMe(){if(role==='host')hopAll(me);else{hop(me);conn?.open&&conn.send(
 function hopAll(i){hop(i);for(const[c,j]of guests)if(j!==i&&c.open)c.send({t:'hop',i})}
 // ---------- network
 // raise this with every release. Only the same version can play together
-const VER='0.21',PRE='gloob-'+VER.replace('.','-')+'-',AL='ABCDEFGHJKLMNPQRSTUVWXYZ',cfg=()=>{const b=Q.get('broker');return b?{host:b.split(':')[0],port:+b.split(':')[1],path:'/',secure:false}:{}},boxed=()=>!!self.claude||/claude/.test(location.hostname);
+const VER='0.22',PRE='gloob-'+VER.replace('.','-')+'-',AL='ABCDEFGHJKLMNPQRSTUVWXYZ',cfg=()=>{const b=Q.get('broker');return b?{host:b.split(':')[0],port:+b.split(':')[1],path:'/',secure:false}:{}},boxed=()=>!!self.claude||/claude/.test(location.hostname);
 let lp=null,job=0,reN=0,gone=false;const loadPeer=()=>self.Peer?Promise.resolve():lp||(lp=['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'].reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=Q.get('peer')||u;s.onload=ok;s.onerror=no;document.head.append(s)})),Promise.reject()).catch(e=>{lp=null;throw e}));
 if(!boxed())addEventListener('load',()=>setTimeout(()=>loadPeer().catch(()=>{}),500)); // fetched early so Host and Join open at once
 const cid=(()=>{try{let c=sessionStorage.getItem('ag-cid');if(!c)sessionStorage.setItem('ag-cid',c=Math.random().toString(36).slice(2)+Date.now().toString(36));return c}catch{return Math.random().toString(36).slice(2)}})(); // lets you back into your own seat
@@ -256,7 +257,9 @@ let oops=0;function recover(e){if(oops<3)console.error(e);if(++oops<8)return;oop
 let sandy=false;function mood(){if(!ac)return;if(!inFight()||!W){sandy=false;return Score.set('stage',0,false)}const al=W.players.filter(p=>p.alive),m=P(W,me),f=M.ph==='fight';if(f&&W.t>35.5&&!sandy){sandy=true;SFX.sand()}if(W.t<30)sandy=false;Score.set(String(M.mi),!f?(M.ph==='count'?0:1):W.t>35.5?3:al.length<3||m&&m.alive&&m.hp<m.s.hp*.35?2:1,!!m&&!m.alive);if(f)roomSound(M.mi,t)}
 // add ?fps to the address to see real speed on a device
 const STAT=Q.has('fps');let ping=0,rate=0,rn=0,rt=0;function stat(){rn++;const n=performance.now();if(n-rt>500){rate=Math.round(rn*1000/(n-rt));rn=0;rt=n}const d=cv.width/cv.clientWidth;g.setTransform(d,0,0,d,0,0);text(rate+' fps'+(role==='guest'?'  '+ping+' ms '+(fars[me]?'far':'direct'):'')+'  x'+cap+(lean?' lean':''),cv.clientWidth/2,20,12,'#e6d8c0')}
-let lf=0,camT=0;function frame(now){requestAnimationFrame(frame);if(STAT)queueMicrotask(stat);if(now&&lf)pace(now-lf);lf=now||lf;tick(now);hots.length=0;const fight=inFight()||!M;between(fight?W:S,acc/DT);try{paint(fight)}catch(e){recover(e);for(let i=0;i<12;i++)g.restore();g.globalAlpha=1;g.globalCompositeOperation='source-over'}finally{putBack()}}
+let lf=0,camT=0;function frame(now){requestAnimationFrame(frame);if(STAT)queueMicrotask(stat);if(now&&lf)pace(now-lf);lf=now||lf;tick(now);hots.length=0;const fight=inFight()||!M;between(fight?W:S,acc/DT);try{paint(fight)}catch(e){recover(e);for(let i=0;i<12;i++)g.restore();g.globalAlpha=1;g.globalCompositeOperation='source-over'}finally{putBack()}
+ if(M&&(M.ph==='pick'||M.ph==='reveal')&&M.nx>=0&&performance.now()-phT>800){const k=M.nx+':'+M.pts+M.rnd;if(k!==warmed){warmed=k;warm(M.nx,M.seats.filter(Boolean).length)}}}
+let warmed='';
 function paint(fight){fit(fight&&M?W:0);let z=1,x=800,y=450;const base=Math.min(cv.width/UW,cv.height/UH),cw=cv.width/base,chh=cv.height/base;if(!fight&&!S)return;
  if(fight){if(!W)return;const al=W.players.filter(p=>p.alive);if(M&&al.length){const a=al.map(p=>p.x),b=al.map(p=>p.y),x1=Math.max(...a),x0=Math.min(...a),y1=Math.max(...b),y0=Math.min(...b);z=clamp(Math.min(cw/(x1-x0+(TOUCH?460:720)),chh/(y1-y0+(TOUCH?330:480))),TOUCH?1.04:Math.min(cw/VW,chh/VH),TOUCH?1.5:1.1);x=(x1+x0)/2;y=(y1+y0)/2;const m=al.find(p=>p.i===me);if(TOUCH&&m){const ex=cw/z*.3,ey=chh/z*.27;x=clamp(x,m.x-ex,m.x+ex);y=clamp(y,m.y-ey,m.y+ey)}}}
  else if(picking()){z=TOUCH?Math.min(2.15,cw/840):1.5;x=SX(me);y=TOUCH?532:540}else{y=TOUCH?525:500;z=TOUCH?Math.min(1.36,cw/1400):1.04}

@@ -252,7 +252,7 @@ function seams(W){g.lineCap='butt';g.strokeStyle=mix(edgeCol(),INK,.62);g.lineWi
 function drawFalls(){for(const f of falls){const k=f.big?1:Math.min(1,f.l*3);g.save();g.translate(f.x,f.y);g.rotate(f.a);g.scale(k,k);g.fillStyle=mix(INK,CP[1],f.big?.25:.32);g.fillRect(-f.w/2,-f.h/2,f.w,f.h);g.fillStyle=edgeCol();if(f.big)g.fillRect(-f.w/2,-f.h/2,f.w,5);else{g.globalAlpha=.5;g.fillRect(-f.w/2,-f.h/2,f.w,3)}g.restore()}}
 
 const STAGE=12,STX=-400,STY=-520;
-function drawWorld(W,xf,o={}){XW=W;const show=o.show||(()=>1),st=o.noEdge,vw=cv.width/Z,vh=cv.height/Z;vx0=cam.x-vw/2-40;vx1=cam.x+vw/2+40;vy0=cam.y-vh/2-40;vy1=cam.y+vh/2+40;const see=r=>r.x<cam.x+vw/2+80&&r.x+r.w>cam.x-vw/2-80&&r.y<cam.y+vh/2+80&&r.y+r.h>cam.y-vh/2-80;
+function drawWorld(W,xf,o={}){XW=W;SIDES[1].x=VW-18;const show=o.show||(()=>1),st=o.noEdge,vw=cv.width/Z,vh=cv.height/Z;vx0=cam.x-vw/2-40;vx1=cam.x+vw/2+40;vy0=cam.y-vh/2-40;vy1=cam.y+vh/2+40;const see=r=>r.x<cam.x+vw/2+80&&r.x+r.w>cam.x-vw/2-80&&r.y<cam.y+vh/2+80&&r.y+r.h>cam.y-vh/2-80;
  st?backdrop(STAGE,false,STX,STY):backdrop(W.mi,true);
  const all=solids(W).filter(r=>r.tipT===undefined),rs=(st?all:W.open?all:all.concat(SIDES)).filter(see),up=W.players.filter(p=>p.alive&&show(p));
  if(!st)shadows(all.filter(r=>r.t!=='hot'));const Q_=W.qk&&typeof LOOK!=='undefined'&&LOOK[W.mi];if(Q_&&Q_.back)Q_.back(W,W.q);hangs(rs);drawFalls();

@@ -102,7 +102,7 @@ function hopMe(){if(role==='host')hopAll(me);else{hop(me);conn?.open&&conn.send(
 function hopAll(i){hop(i);for(const[c,j]of guests)if(j!==i&&c.open)c.send({t:'hop',i})}
 // ---------- network
 // raise this with every release. Only the same version can play together
-const VER='0.22',PRE='gloob-'+VER.replace('.','-')+'-',AL='ABCDEFGHJKLMNPQRSTUVWXYZ',cfg=()=>{const b=Q.get('broker');return b?{host:b.split(':')[0],port:+b.split(':')[1],path:'/',secure:false}:{}},boxed=()=>!!self.claude||/claude/.test(location.hostname);
+const VER='0.23',PRE='gloob-'+VER.replace('.','-')+'-',AL='ABCDEFGHJKLMNPQRSTUVWXYZ',cfg=()=>{const b=Q.get('broker');return b?{host:b.split(':')[0],port:+b.split(':')[1],path:'/',secure:false}:{}},boxed=()=>!!self.claude||/claude/.test(location.hostname);
 let lp=null,job=0,reN=0,gone=false;const loadPeer=()=>self.Peer?Promise.resolve():lp||(lp=['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'].reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=Q.get('peer')||u;s.onload=ok;s.onerror=no;document.head.append(s)})),Promise.reject()).catch(e=>{lp=null;throw e}));
 if(!boxed())addEventListener('load',()=>setTimeout(()=>loadPeer().catch(()=>{}),500)); // fetched early so Host and Join open at once
 const cid=(()=>{try{let c=sessionStorage.getItem('ag-cid');if(!c)sessionStorage.setItem('ag-cid',c=Math.random().toString(36).slice(2)+Date.now().toString(36));return c}catch{return Math.random().toString(36).slice(2)}})(); // lets you back into your own seat
@@ -261,12 +261,13 @@ let lf=0,camT=0;function frame(now){requestAnimationFrame(frame);if(STAT)queueMi
  if(M&&(M.ph==='pick'||M.ph==='reveal')&&M.nx>=0&&performance.now()-phT>800){const k=M.nx+':'+M.pts+M.rnd;if(k!==warmed){warmed=k;warm(M.nx,M.seats.filter(Boolean).length)}}}
 let warmed='';
 function paint(fight){fit(fight&&M?W:0);let z=1,x=800,y=450;const base=Math.min(cv.width/UW,cv.height/UH),cw=cv.width/base,chh=cv.height/base;if(!fight&&!S)return;
- if(fight){if(!W)return;const al=W.players.filter(p=>p.alive);if(M&&al.length){const a=al.map(p=>p.x),b=al.map(p=>p.y),x1=Math.max(...a),x0=Math.min(...a),y1=Math.max(...b),y0=Math.min(...b);z=clamp(Math.min(cw/(x1-x0+(TOUCH?460:720)),chh/(y1-y0+(TOUCH?330:480))),TOUCH?1.04:Math.min(cw/VW,chh/VH),TOUCH?1.5:1.1);x=(x1+x0)/2;y=(y1+y0)/2;const m=al.find(p=>p.i===me);if(TOUCH&&m){const ex=cw/z*.3,ey=chh/z*.27;x=clamp(x,m.x-ex,m.x+ex);y=clamp(y,m.y-ey,m.y+ey)}}}
+ if(fight){if(!W)return;if(M){z=Math.min(cw/VW,chh/VH);x=VW/2;y=VH/2}}
  else if(picking()){z=TOUCH?Math.min(2.15,cw/840):1.5;x=SX(me);y=TOUCH?532:540}else{y=TOUCH?525:500;z=TOUCH?Math.min(1.36,cw/1400):1.04}
- const e=1-Math.exp(-(TOUCH?9:4.4)*Math.min(.05,(performance.now()-camT)/1000));camT=performance.now();cam.z+=(z-cam.z)*e;if(fight){const hx=Math.min(VW/2,cw/cam.z/2),hy=Math.min(VH/2,chh/cam.z/2);x=clamp(x,hx,VW-hx);y=clamp(y+(TOUCH?45:0),hy,VH-hy+(TOUCH?75:0))}cam.x+=(x-cam.x)*e;cam.y+=(y-cam.y)*e;if(M&&M.ph==='count'&&M.T>.75){cam.z=Math.min(cw/VW,chh/VH);cam.x=VW/2;cam.y=VH/2}Z=base*cam.z; // each round opens on the whole room
+ const e=1-Math.exp(-(TOUCH?9:4.4)*Math.min(.05,(performance.now()-camT)/1000));camT=performance.now();// a fight always shows the whole room, and the camera never moves
+ if(fight&&M){cam.z=z;cam.x=x;cam.y=y}else{cam.z+=(z-cam.z)*e;cam.x+=(x-cam.x)*e;cam.y+=(y-cam.y)*e}Z=base*cam.z;
 
  const s=calm?0:tr*tr*11,ox=Math.sin(t*70)*s+kx,oy=Math.sin(t*83+1)*s+ky,xf=(c,k)=>{c.setTransform(1,0,0,1,0,0);c.translate(cv.width*k/2,cv.height*k/2);c.scale(Z*k,Z*k);c.translate(-cam.x+ox,-cam.y+oy)};xf(g,1);
- if(fight){drawWorld(W,xf,M?{}:{noEdge:1});if(!M)return;sight();if(TOUCH)edges(cv.width/Z,cv.height/Z);
+ if(fight){drawWorld(W,xf,M?{}:{noEdge:1});if(!M)return;sight();edges(cv.width/Z,cv.height/Z);
   if(M.ph==='count'){for(const p of W.players)if(p.i===me){const yy=p.y-p.h/2-26+Math.sin(t*9)*5;g.fillStyle=col(me);g.beginPath();g.moveTo(p.x-11,yy-10);g.lineTo(p.x+11,yy-10);g.lineTo(p.x,yy+5);g.fill()}}
   if(M.ph==='point'){g.setTransform(1,0,0,1,0,0);const u=Math.min(cv.width/UW,cv.height/UH);g.translate(cv.width/2,58*u);g.scale(u*1.2,u*1.2);const ks=[...new Set(M.seats.map((s,i)=>s?tm(i):-1).filter(k=>k>=0))];ks.forEach((k,j)=>{const X=(j-(ks.length-1)/2)*220;for(let n=0;n<M.opt.win;n++){const cx=X+(n-(M.opt.win-1)/2)*20,half=n===M.rnd[k]&&M.pts[k]===1&&!M.big;disc(cx,0,7,hex(INK,.45));if(n<M.rnd[k]||half)disc(cx,0,half?4:7,col(k))}})}
   if(M.ph!=='count'||M.T<.75)thumbs();if(!usedTouch&&(M.ph!=='count'||M.T<.75)){g.setTransform(1,0,0,1,0,0);const d=cv.width/cv.clientWidth;g.strokeStyle=INK;g.lineWidth=3.5*d;g.beginPath();g.arc(mx*d,my*d,6*d,0,T);g.stroke();g.strokeStyle='#e6d8c0';g.lineWidth=1.3*d;g.stroke();const q=P(W,me);if(q&&q.alive&&q.re>0){g.strokeStyle=col(me);g.lineWidth=3*d;g.beginPath();g.arc(mx*d,my*d,12*d,-1.57,-1.57+T*(1-q.re/q.s.reload));g.stroke()}}}

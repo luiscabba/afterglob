@@ -184,7 +184,7 @@ const wpt=()=>{const d=cv.width/cv.clientWidth;return{x:(mx*d-cv.width/2)/Z+cam.
 function lead(p,q=near(W,p)){if(!q)return null;const m=Math.hypot(q.x-p.x,q.y-p.y)/p.s.bspd;return arcTo(p,q.x+q.vx*m*.6,q.y+q.vy*m*.3)}
 function aim(p){if(!usedTouch){const w=wpt();return Math.atan2(w.y-p.y,w.x-p.x)}let s=null;for(const k in th)if(th[k].fire)s=th[k];if(s)touchAim(p,s);return taim}
 // a shot goes to the spot you touch; touching a rival also allows for drop and movement
-function touchAim(p,s){mx=s.x;my=s.y;const w=wpt();let b=null,bd=s.aim?70:95;for(const q of W.players){if(!q.alive||q.i===p.i||tm(q.i)===tm(p.i))continue;const d=Math.hypot(q.x-w.x,q.y-w.y);if(d<bd){bd=d;b=q}}s.on=!!b;const a=b?lead(p,b):arcTo(p,w.x,w.y);
+function touchAim(p,s){mx=s.x;my=s.y;const w=wpt();let b=null,bd=(s.aim?70:95)*clamp(.95/cam.z,1,1.6);for(const q of W.players){if(!q.alive||q.i===p.i||tm(q.i)===tm(p.i))continue;const d=Math.hypot(q.x-w.x,q.y-w.y);if(d<bd){bd=d;b=q}}s.on=!!b;const a=b?lead(p,b):arcTo(p,w.x,w.y);
  if(!s.aim)return taim=a;let d=a-taim;d=Math.atan2(Math.sin(d),Math.cos(d));taim+=d*(Math.abs(d)>.6?1:.45)}
 // the flat way to throw a shot so it comes down on a spot. Too far away: as far as it goes
 function arcTo(p,x,y){const s=p.s,v=s.bspd,G=s.bgrav,dx=x-p.x,dy=y-p.y,D=Math.abs(dx);if(G<1||D<12)return Math.atan2(dy,dx);const k=G*D*D/(2*v*v),q=D*D-4*k*(k-dy);const u=q>=0?(D-Math.sqrt(q))/(2*k):D/(2*k);return Math.atan2(-u*D,dx)}
